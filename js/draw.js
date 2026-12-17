@@ -218,33 +218,108 @@ LW.Zeichnen = (function () {
   }
 
   // ------------------------------------------------------------ Sensor
-  function sensor(c, x, y, ladung, t, wach) {
-    var l = Math.min(1, ladung);
+  // z = { ladung, an, farbe, zittern }
+  function sensor(c, x, y, z, t) {
+    var l = Math.min(1, z.ladung || 0), an = !!z.an;
+    var fhex = z.farbe ? farbeHex(z.farbe) : null;
     c.save();
+    if (z.zittern) x += Math.sin(t * 60) * 3 * z.zittern;
     c.fillStyle = "#3b4566";
     kreis(c, x, y, 22); c.fill();
-    c.strokeStyle = "#8b97bd"; c.lineWidth = 3;
-    kreis(c, x, y, 22); c.stroke();
+    c.strokeStyle = fhex || "#8b97bd"; c.lineWidth = fhex ? 5 : 3;
+    kreis(c, x, y, 21); c.stroke();
     var g = c.createRadialGradient(x - 5, y - 5, 2, x, y, 17);
-    if (wach) { g.addColorStop(0, "#d6ffe0"); g.addColorStop(1, "#22d36b"); }
+    if (an) { g.addColorStop(0, "#d6ffe0"); g.addColorStop(1, "#22d36b"); }
     else { g.addColorStop(0, "rgba(255,255,255," + (0.35 + l * 0.6) + ")"); g.addColorStop(1, "rgba(90,110,170," + (0.6 + l * 0.4) + ")"); }
     c.fillStyle = g;
     kreis(c, x, y, 16); c.fill();
-    // Zielscheibe
-    c.strokeStyle = wach ? "rgba(255,255,255,0.8)" : "rgba(255,255,255,0.35)";
-    c.lineWidth = 2;
-    kreis(c, x, y, 9); c.stroke();
-    kreis(c, x, y, 3); c.fillStyle = c.strokeStyle; c.fill();
-    if (l > 0 && !wach) {
+    if (fhex) {
+      symbol(c, symbolName(z.farbe), x, y, 9, fhex, "#1b1b2a");
+    } else {
+      c.strokeStyle = an ? "rgba(255,255,255,0.8)" : "rgba(255,255,255,0.35)";
+      c.lineWidth = 2;
+      kreis(c, x, y, 9); c.stroke();
+      kreis(c, x, y, 3); c.fillStyle = c.strokeStyle; c.fill();
+    }
+    if (l > 0 && !an) {
       c.strokeStyle = "#7dff9e"; c.lineWidth = 5; c.lineCap = "round";
       c.beginPath(); c.arc(x, y, 27, -Math.PI / 2, -Math.PI / 2 + TAU * l); c.stroke();
     }
-    if (!wach) {
+    if (!an) {
       var p = (t * 0.8) % 1;
-      c.strokeStyle = "rgba(140,170,255," + (0.35 * (1 - p)) + ")";
+      c.strokeStyle = fhex ? fhex : "rgba(140,170,255,1)";
+      c.globalAlpha = 0.35 * (1 - p);
       c.lineWidth = 2;
       kreis(c, x, y, 24 + p * 18); c.stroke();
+    } else {
+      c.globalCompositeOperation = "lighter";
+      c.fillStyle = "rgba(80,255,140,0.25)";
+      kreis(c, x, y, 30 + Math.sin(t * 6) * 3); c.fill();
     }
+    c.restore();
+  }
+
+  // Wandsensor mit Halter
+  function wandSensor(c, s, t) {
+    c.fillStyle = "#2c3350";
+    rr(c, s.x - 8, s.y - 4, 16, 34, 4); c.fill();
+    c.fillRect(s.x - 18, s.y + 24, 36, 8);
+    sensor(c, s.x, s.y, s, t);
+  }
+
+  // Kabel von einem Wandsensor über die Decke zur Maschine
+  function kabel(c, von, nach, an, t) {
+    c.save();
+    c.lineJoin = "round";
+    c.strokeStyle = an ? "#3fbf6a" : "#2a3150";
+    c.lineWidth = 5;
+    var pts = [[von.x, von.y - 22], [von.x, 20], [nach.x, 20], [nach.x, nach.y]];
+    c.beginPath();
+    pts.forEach(function (p, i) { if (i) c.lineTo(p[0], p[1]); else c.moveTo(p[0], p[1]); });
+    c.stroke();
+    if (an) {
+      // Lichtpunkte wandern zur Maschine
+      var len = 0, seg = [];
+      for (var i = 1; i < pts.length; i++) { var d = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); seg.push(d); len += d; }
+      c.fillStyle = "#d6ffe0";
+      for (var k = 0; k < 4; k++) {
+        var pos = ((t * 260 + k * len / 4) % len);
+        for (var j = 0; j < seg.length; j++) {
+          if (pos <= seg[j]) {
+            var f = pos / seg[j];
+            kreis(c, pts[j][0] + (pts[j + 1][0] - pts[j][0]) * f, pts[j][1] + (pts[j + 1][1] - pts[j][1]) * f, 4); c.fill();
+            break;
+          }
+          pos -= seg[j];
+        }
+      }
+    }
+    c.restore();
+  }
+
+  // Farbglas-Tor
+  function tor(c, o, t, offen) {
+    var hex = farbeHex(o.farbe);
+    var h = o.y2 - o.y1;
+    c.save();
+    c.fillStyle = "#3b4566";
+    rr(c, o.x - 12, o.y1 - 10, 24, 12, 4); c.fill();
+    rr(c, o.x - 12, o.y2 - 2, 24, 12, 4); c.fill();
+    c.globalAlpha = offen ? 0.55 + 0.15 * Math.sin(t * 8) : 0.38;
+    c.fillStyle = hex;
+    rr(c, o.x - 8, o.y1, 16, h, 4); c.fill();
+    c.globalAlpha = 0.9;
+    c.strokeStyle = hex; c.lineWidth = 2;
+    rr(c, o.x - 8, o.y1, 16, h, 4); c.stroke();
+    c.globalAlpha = 0.6;
+    c.fillStyle = "#ffffff";
+    c.fillRect(o.x - 5, o.y1 + 6, 3, h * 0.4);
+    c.globalAlpha = 1;
+    // Symbolschild
+    rr(c, o.x - 16, o.y1 - 44, 32, 30, 8);
+    c.fillStyle = "#f3ecdc"; c.fill();
+    c.strokeStyle = hex; c.lineWidth = 3; c.stroke();
+    symbol(c, symbolName(o.farbe), o.x, o.y1 - 29, 10, hex, aufhellen(hex, -0.5));
     c.restore();
   }
 
@@ -253,19 +328,46 @@ LW.Zeichnen = (function () {
     konfettikanone: {
       sensor: { dx: 0, dy: -178 },
       block: function (m) { return [{ x: m.x - 62, y: 450, b: 124, h: 150 }]; },
-      mund: function (m) { return { x: m.x + 62, y: 432 }; }
+      mund: function (m) { return { x: m.x + 62, y: 432 }; },
+      kabel: function (m) { return { x: m.x - 30, y: 460 }; }
     },
     kran: {
       sensor: { dx: -75, dy: -400 },
       block: function (m) { return [{ x: m.x - 22, y: 230, b: 44, h: 370 }, { x: m.x - 55, y: 150, b: 110, h: 90 }, { x: m.x - 62, y: 568, b: 124, h: 32 }]; },
-      mund: function (m) { return { x: m.x, y: 120 }; }
+      mund: function (m) { return { x: m.x, y: 120 }; },
+      kabel: function (m) { return { x: m.x + 40, y: 150 }; }
+    },
+    roboter: {
+      sensor: { dx: 0, dy: -275 },
+      block: function (m) { return [{ x: m.x - 60, y: 352, b: 120, h: 248 }]; },
+      mund: function (m) { return { x: m.x, y: 330 }; },
+      kabel: function (m) { return { x: m.x + 40, y: 356 }; }
     },
     bagger: {
       sensor: null,
       block: function (m) { return [{ x: m.x - 80, y: 430, b: 160, h: 170 }]; },
-      mund: function (m) { return { x: m.x + 40, y: 410 }; }
+      mund: function (m) { return { x: m.x + 40, y: 410 }; },
+      kabel: function (m) { return { x: m.x + 40, y: 426 }; }
+    },
+    lok: {
+      sensor: { dx: -70, dy: -200 },
+      block: function (m) { return [{ x: m.x - 115, y: 420, b: 245, h: 180 }]; },
+      mund: function (m) { return { x: m.x + 72, y: 430 }; },
+      kabel: function (m) { return { x: m.x - 100, y: 412 }; }
+    },
+    rakete: {
+      sensor: { dx: -95, dy: -320 },
+      block: function (m) { return [{ x: m.x - 45, y: 140, b: 90, h: 460 }, { x: m.x - 104, y: 305, b: 18, h: 295 }]; },
+      mund: function (m) { return { x: m.x, y: 140 - raketenHub(m) }; },
+      kabel: function (m) { return { x: m.x - 95, y: 260 }; }
     }
   };
+
+  function raketenHub(m) {
+    if (!m.wach || m.typ !== "rakete") return 0;
+    var t = Math.max(0, m.wachT - 1.4);
+    return t * t * 170;
+  }
 
   function rattern(m, t) {
     if (!m.wach) return { x: 0, y: 0, r: 0 };
@@ -282,9 +384,184 @@ LW.Zeichnen = (function () {
     if (m.typ === "konfettikanone") kanone(c, m, t);
     else if (m.typ === "kran") kran(c, m, t);
     else if (m.typ === "bagger") bagger(c, m, t);
+    else if (m.typ === "roboter") roboter(c, m, t);
+    else if (m.typ === "lok") lok(c, m, t);
+    else if (m.typ === "rakete") rakete(c, m, t);
     c.restore();
     var def = MASCHINEN[m.typ];
-    if (def && def.sensor) sensor(c, m.x + def.sensor.dx + r.x, BODEN + def.sensor.dy + r.y, m.sensorLadung, t, m.wach);
+    if (def && def.sensor && m.sensorZustand) sensor(c, m.x + def.sensor.dx + r.x, BODEN + def.sensor.dy + r.y, m.sensorZustand, t);
+  }
+
+  function roboter(c, m, t) {
+    var x = m.x, wt = m.wachT || 0;
+    var tanz = m.wach ? Math.abs(Math.sin(wt * 5)) * 10 : 0;
+    // Füße und Beine
+    c.fillStyle = "#3b4566";
+    rr(c, x - 52, 582, 42, 18, 6); c.fill();
+    rr(c, x + 10, 582, 42, 18, 6); c.fill();
+    c.fillStyle = "#7d8db5";
+    c.fillRect(x - 38, 548 - tanz, 16, 36 + tanz);
+    c.fillRect(x + 22, 548 - tanz, 16, 36 + tanz);
+    c.save();
+    c.translate(0, -tanz);
+    // Arme
+    function arm(seite) {
+      var a = m.wach ? (-Math.PI / 2 + seite * 0.4 + Math.sin(wt * 7 + (seite > 0 ? Math.PI : 0)) * 0.7) : (Math.PI / 2 + seite * 0.15);
+      var sx = x + seite * 58, sy = 468;
+      var ex = sx + Math.cos(a) * 52, ey = sy + Math.sin(a) * 52;
+      c.strokeStyle = "#7d8db5"; c.lineWidth = 12; c.lineCap = "round";
+      c.beginPath(); c.moveTo(sx, sy); c.lineTo(ex, ey); c.stroke();
+      c.strokeStyle = "#c9d2ea"; c.lineWidth = 5;
+      c.beginPath(); c.arc(ex + Math.cos(a) * 6, ey + Math.sin(a) * 6, 8, a + 0.8, a - 0.8 + TAU); c.stroke();
+      c.lineCap = "butt";
+    }
+    arm(-1); arm(1);
+    // Körper
+    rr(c, x - 56, 445, 112, 106, 18);
+    var g = c.createLinearGradient(0, 445, 0, 551);
+    g.addColorStop(0, "#b8c7e8"); g.addColorStop(1, "#6577a3");
+    c.fillStyle = g; c.fill();
+    rr(c, x - 36, 468, 72, 46, 8); c.fillStyle = "#1d2440"; c.fill();
+    var farben = ["#ff5d73", "#ffd166", "#06d6a0"];
+    for (var i = 0; i < 3; i++) {
+      var leuchtet = m.wach ? Math.sin(wt * 8 + i * 2) > 0 : (i === 0 && Math.sin(t * 1.5) > 0.7);
+      c.fillStyle = leuchtet ? farben[i] : "#3a4260";
+      kreis(c, x - 20 + i * 20, 491, 7); c.fill();
+    }
+    // Hals und Kopf
+    c.fillStyle = "#7d8db5"; c.fillRect(x - 10, 434, 20, 14);
+    var nick = m.wach ? Math.sin(wt * 5) * 0.08 : 0;
+    c.save();
+    c.translate(x, 436); c.rotate(nick); c.translate(-x, -436);
+    rr(c, x - 48, 356, 96, 82, 18);
+    c.fillStyle = "#c9d6f0"; c.fill();
+    c.fillStyle = "#8b97bd";
+    rr(c, x - 58, 382, 12, 30, 5); c.fill();
+    rr(c, x + 46, 382, 12, 30, 5); c.fill();
+    rr(c, x - 38, 366, 76, 62, 12); c.fillStyle = "#bfe6ff"; c.fill();
+    gesicht(c, x, 396, 0.95, m.wach, t, wt);
+    // Antenne zum Sensor
+    c.strokeStyle = "#8b97bd"; c.lineWidth = 5;
+    c.beginPath(); c.moveTo(x, 356); c.lineTo(x, 346); c.stroke();
+    c.restore();
+    c.restore();
+  }
+
+  function lok(c, m, t) {
+    var wt = m.wachT || 0;
+    var fahr = m.wach ? Math.sin(wt * 2.2) * 14 : 0;
+    var x = m.x + fahr;
+    // Dampf
+    if (m.wach) {
+      for (var p = 0; p < 5; p++) {
+        var ph = (wt * 1.4 + p * 0.2) % 1;
+        c.fillStyle = "rgba(220,225,240," + (0.5 * (1 - ph)) + ")";
+        kreis(c, x + 72 - ph * 50, 425 - ph * 110, 8 + ph * 20); c.fill();
+      }
+    }
+    // Fahrgestell
+    rr(c, x - 118, 532, 240, 24, 6); c.fillStyle = "#7a1f2b"; c.fill();
+    // Kessel
+    rr(c, x - 32, 470, 140, 66, 30);
+    var g = c.createLinearGradient(0, 470, 0, 536);
+    g.addColorStop(0, "#4fd18b"); g.addColorStop(1, "#1f7a49");
+    c.fillStyle = g; c.fill();
+    c.fillStyle = "#ffd166";
+    c.fillRect(x + 5, 470, 8, 66); c.fillRect(x + 55, 470, 8, 66);
+    c.fillStyle = "#2b3350"; kreis(c, x + 106, 503, 28); c.fill();
+    c.fillStyle = "#ffd166"; kreis(c, x + 106, 503, 9); c.fill();
+    // Dom und Schornstein
+    c.fillStyle = "#ffd166";
+    c.beginPath(); c.arc(x + 30, 472, 14, Math.PI, 0); c.fill();
+    rr(c, x + 60, 438, 24, 36, 4); c.fillStyle = "#2b3350"; c.fill();
+    rr(c, x + 54, 430, 36, 12, 4); c.fill();
+    // Führerhaus
+    rr(c, x - 115, 420, 88, 116, 10); c.fillStyle = "#e0484f"; c.fill();
+    rr(c, x - 124, 410, 106, 16, 6); c.fillStyle = "#7a1f2b"; c.fill();
+    rr(c, x - 105, 436, 68, 52, 9); c.fillStyle = "#bfe6ff"; c.fill();
+    gesicht(c, x - 71, 462, 0.78, m.wach, t, wt);
+    // Schienenräumer
+    c.fillStyle = "#555c75";
+    c.beginPath(); c.moveTo(x + 112, 545); c.lineTo(x + 132, 594); c.lineTo(x + 100, 594); c.closePath(); c.fill();
+    // Räder
+    var rot = m.wach ? wt * 7 : 0;
+    var raeder = [[x - 78, 30], [x - 8, 24], [x + 52, 24]];
+    raeder.forEach(function (r) {
+      var cy = 600 - r[1];
+      c.fillStyle = "#2b2f40"; kreis(c, r[0], cy, r[1]); c.fill();
+      c.strokeStyle = "#e0484f"; c.lineWidth = 4; kreis(c, r[0], cy, r[1] - 4); c.stroke();
+      c.strokeStyle = "#c9c9d9"; c.lineWidth = 3;
+      for (var i = 0; i < 3; i++) {
+        var a = rot + i * Math.PI / 3;
+        c.beginPath(); c.moveTo(r[0] - Math.cos(a) * (r[1] - 6), cy - Math.sin(a) * (r[1] - 6)); c.lineTo(r[0] + Math.cos(a) * (r[1] - 6), cy + Math.sin(a) * (r[1] - 6)); c.stroke();
+      }
+    });
+    // Kuppelstange
+    var ox = Math.cos(rot) * 12, oy = Math.sin(rot) * 12;
+    c.strokeStyle = "#c9c9d9"; c.lineWidth = 6; c.lineCap = "round";
+    c.beginPath(); c.moveTo(x - 78 + ox, 570 + oy); c.lineTo(x + 52 + ox, 576 + oy); c.stroke();
+    c.lineCap = "butt";
+    // Sensor-Stiel
+    c.strokeStyle = "#8b97bd"; c.lineWidth = 6;
+    c.beginPath(); c.moveTo(m.x - 70, 412); c.lineTo(m.x - 70, 420); c.stroke();
+  }
+
+  function rakete(c, m, t) {
+    var x = m.x, wt = m.wachT || 0;
+    var hub = raketenHub(m);
+    // Startrampe und Turm
+    rr(c, x - 85, 585, 170, 15, 4); c.fillStyle = "#6c6f80"; c.fill();
+    c.fillStyle = "#c0392b";
+    c.fillRect(x - 104, 305, 4, 285); c.fillRect(x - 90, 305, 4, 285);
+    c.strokeStyle = "#e8e8f0"; c.lineWidth = 3;
+    for (var y = 310; y < 585; y += 24) { c.beginPath(); c.moveTo(x - 100, y); c.lineTo(x - 90, y + 24); c.stroke(); }
+    c.fillStyle = "#8b97bd"; c.fillRect(x - 98, 278, 6, 30);
+    if (!m.wach || hub < 5) { c.fillStyle = "#c0392b"; c.fillRect(x - 90, 360, 48, 6); }
+    // Rauch am Boden
+    if (m.wach) {
+      for (var p = 0; p < 8; p++) {
+        var ph = (wt * 0.9 + p * 0.125) % 1;
+        var seite = p % 2 ? 1 : -1;
+        c.fillStyle = "rgba(210,215,230," + (0.45 * (1 - ph)) + ")";
+        kreis(c, x + seite * ph * 130, 585 - ph * 25, 14 + ph * 30); c.fill();
+      }
+    }
+    c.save();
+    c.translate(0, -hub);
+    // Flammen
+    if (m.wach) {
+      var fl = 40 + Math.sin(t * 40) * 10 + Math.min(80, wt * 40);
+      c.fillStyle = "#ff9f1c";
+      c.beginPath(); c.moveTo(x - 22, 566); c.quadraticCurveTo(x, 566 + fl * 1.4, x + 22, 566); c.closePath(); c.fill();
+      c.fillStyle = "#ffe066";
+      c.beginPath(); c.moveTo(x - 12, 566); c.quadraticCurveTo(x, 566 + fl * 0.9, x + 12, 566); c.closePath(); c.fill();
+    }
+    // Flossen
+    c.fillStyle = "#e0484f";
+    c.beginPath(); c.moveTo(x - 40, 470); c.lineTo(x - 80, 572); c.lineTo(x - 40, 548); c.closePath(); c.fill();
+    c.beginPath(); c.moveTo(x + 40, 470); c.lineTo(x + 80, 572); c.lineTo(x + 40, 548); c.closePath(); c.fill();
+    // Düse
+    rr(c, x - 24, 546, 48, 22, 6); c.fillStyle = "#3b4566"; c.fill();
+    // Rumpf
+    c.beginPath();
+    c.moveTo(x, 140);
+    c.quadraticCurveTo(x + 46, 190, x + 44, 270);
+    c.lineTo(x + 44, 552); c.lineTo(x - 44, 552); c.lineTo(x - 44, 270);
+    c.quadraticCurveTo(x - 46, 190, x, 140);
+    c.closePath();
+    var g = c.createLinearGradient(x - 44, 0, x + 44, 0);
+    g.addColorStop(0, "#c9d2ea"); g.addColorStop(0.4, "#ffffff"); g.addColorStop(1, "#9aa6c8");
+    c.fillStyle = g; c.fill();
+    // Nase
+    c.save(); c.clip();
+    c.fillStyle = "#e0484f"; c.fillRect(x - 50, 130, 100, 75);
+    c.fillStyle = "#4cc9f0"; c.fillRect(x - 50, 470, 100, 14);
+    c.restore();
+    // Bullauge mit Gesicht
+    c.fillStyle = "#8b97bd"; kreis(c, x, 330, 36); c.fill();
+    c.fillStyle = "#bfe6ff"; kreis(c, x, 330, 29); c.fill();
+    gesicht(c, x, 332, 0.78, m.wach, t, wt);
+    c.restore();
   }
 
   function kanone(c, m, t) {
@@ -997,19 +1274,21 @@ LW.Zeichnen = (function () {
     c.restore();
   }
 
+  // Fortschritt oben rechts neben dem Lautsprecher
   function levelPunkte(c, anzahl, aktuell, t) {
-    var x0 = W / 2 - (anzahl - 1) * 30;
+    var abst = 30, y = 40;
+    var x0 = W - 95 - (anzahl - 1) * abst;
     for (var i = 0; i < anzahl; i++) {
-      var x = x0 + i * 60, y = 40;
+      var x = x0 + i * abst;
       if (i < aktuell) {
-        symbol(c, "stern", x, y, 18, "#ffd21f", "#a87b00");
+        symbol(c, "stern", x, y, 13, "#ffd21f", "#a87b00");
       } else if (i === aktuell) {
         var p = 0.5 + 0.5 * Math.sin(t * 4);
         c.fillStyle = "rgba(255,255,255," + (0.25 + p * 0.3) + ")";
-        kreis(c, x, y, 14); c.fill();
-        c.strokeStyle = "#ffffff"; c.lineWidth = 3; kreis(c, x, y, 14 + p * 2); c.stroke();
+        kreis(c, x, y, 10); c.fill();
+        c.strokeStyle = "#ffffff"; c.lineWidth = 3; kreis(c, x, y, 10 + p * 2); c.stroke();
       } else {
-        c.strokeStyle = "rgba(255,255,255,0.35)"; c.lineWidth = 3; kreis(c, x, y, 12); c.stroke();
+        c.strokeStyle = "rgba(255,255,255,0.35)"; c.lineWidth = 2.5; kreis(c, x, y, 8); c.stroke();
       }
     }
   }
@@ -1035,7 +1314,7 @@ LW.Zeichnen = (function () {
 
   return {
     W: W, H: H, BODEN: BODEN,
-    MASCHINEN: MASCHINEN,
+    MASCHINEN: MASCHINEN, sensor: sensor, wandSensor: wandSensor, kabel: kabel, tor: tor, raketenHub: raketenHub,
     rr: rr, kreis: kreis, farbeHex: farbeHex, symbolName: symbolName, symbol: symbol,
     hintergrund: hintergrund, zahnrad: zahnrad,
     maschine: maschine, rattern: rattern,

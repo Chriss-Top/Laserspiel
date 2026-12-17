@@ -125,6 +125,26 @@ LW.Audio = (function () {
       ton(300, 0.4, { typ: "triangle", bis: 900, vol: 0.15 });
       ton(600, 0.4, { typ: "triangle", bis: 1800, vol: 0.08, delay: 0.1 });
     },
+    ding: function () {
+      ton(1568, 0.5, { typ: "sine", vol: 0.15 });
+      ton(2093, 0.6, { typ: "sine", vol: 0.1, delay: 0.08 });
+    },
+    maschine_lok: function () {
+      // Dampfpfeife
+      [0.5, 1.3].forEach(function (d) {
+        ton(740, 0.6, { typ: "triangle", vol: 0.12, delay: d, attack: 0.05 });
+        ton(932, 0.6, { typ: "triangle", vol: 0.1, delay: d, attack: 0.05 });
+        rausch(0.6, { freq: 2500, q: 2, vol: 0.06, delay: d });
+      });
+      for (var i = 0; i < 12; i++) rausch(0.12, { freq: 600, filter: "lowpass", vol: 0.2, delay: 0.4 + i * 0.25 });
+    },
+    maschine_roboter: function () {
+      [523, 784, 659, 1047, 880, 1319].forEach(function (f, i) { ton(f, 0.1, { typ: "square", vol: 0.06, delay: 0.5 + i * 0.11 }); });
+    },
+    maschine_rakete: function () {
+      rausch(3.5, { freq: 120, freqBis: 900, filter: "lowpass", vol: 0.5, delay: 0.6, attack: 0.6 });
+      ton(80, 3, { typ: "sawtooth", bis: 300, vol: 0.06, delay: 1.2 });
+    },
     finale: function () {
       [523, 659, 784, 659, 784, 1047, 1319, 1568].forEach(function (f, i) {
         ton(f, 0.35, { typ: "triangle", vol: 0.15, delay: i * 0.16 });

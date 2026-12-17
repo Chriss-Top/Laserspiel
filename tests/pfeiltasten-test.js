@@ -1,5 +1,5 @@
 /*
- * Browser-Test: Alle Level nur mit den Pfeiltasten lösen.
+ * Browser-Test: Alle 10 Level nur mit den Pfeiltasten lösen.
  * Start und "nächstes Level" per Leertaste/Enter.
  *
  * Aufruf:  node tests/pfeiltasten-test.js [screenshot-ordner]
@@ -51,10 +51,12 @@ async function warte(p, fn, ms, arg) {
   await druecke('Space');
   ok(await p.evaluate(() => LW.spiel.modus === 'spiel' && LW.spiel.levelIndex === 0), 'Leertaste startet Level 1');
 
-  for (let level = 0; level < 3; level++) {
-    console.log('Level ' + (level + 1));
+  const anzahl = await p.evaluate(() => LW.LEVELS.length);
+  ok(anzahl === 10, `${anzahl} Level vorhanden`);
+  for (let level = 0; level < anzahl; level++) {
     const start = Date.now();
     let pfeile = 0;
+    const wer = [];
     while (Date.now() - start < 60000) {
       const z = await p.evaluate(() => {
         const S = LW.spiel;
@@ -64,29 +66,33 @@ async function warte(p, fn, ms, arg) {
         const idx = S.objekte.findIndex(o => o.id === s.id);
         const pos = S.reihenfolge.indexOf(idx);
         if (pos !== S.auswahl) return { modus: S.modus, taste: 'ArrowRight' };
-        return { modus: S.modus, taste: LW.hilfe.tasteFuerSchritt(s, S.objekte[idx]) > 0 ? 'ArrowUp' : 'ArrowDown' };
+        const o = S.objekte[idx];
+        const fig = S.figuren.find(f => [].concat(f.cfg.kraft).includes(o.typ)) || S.figuren[0];
+        return { modus: S.modus, taste: LW.hilfe.tasteFuerSchritt(s, o) > 0 ? 'ArrowUp' : 'ArrowDown', wer: fig.cfg.name };
       });
       if (z.modus !== 'spiel') break;
       if (z.taste) { await druecke(z.taste); pfeile++; }
+      if (z.wer && wer[wer.length - 1] !== z.wer) wer.push(z.wer);
       await p.waitForTimeout(z.warten ? 200 : 280);
     }
     const info = await p.evaluate(() => ({
       modus: LW.spiel.modus, wach: LW.spiel.maschine.wach, typ: LW.spiel.maschine.typ,
-      knopfT: LW.spiel.knopfBeiPhysikT, physikT: LW.spiel.physikT
+      knopfT: LW.spiel.knopfBeiPhysikT, physikT: LW.spiel.physikT, physik: !!LW.spiel.physik
     }));
+    console.log(`Level ${level + 1}: ${wer.join(' → ')}`);
     ok(info.wach && info.modus === 'gewonnen', `Maschine "${info.typ}" ist aufgewacht (${pfeile} Pfeiltasten, ${((Date.now() - start) / 1000).toFixed(1)} s)`);
-    if (level === 2) {
+    if (info.physik) {
       ok(info.knopfT != null && info.knopfT < 7, `Kettenreaktion drückt den Knopf von selbst (nach ${info.knopfT != null ? info.knopfT.toFixed(1) : '?'} s, ohne Hilfe)`);
     }
     await p.waitForTimeout(1500);
     if (shots) await p.screenshot({ path: path.join(shots, `gewonnen-${level + 1}.png`) });
     ok(await warte(p, () => LW.spiel.zeigeWeiter, 5000), 'Weiter-Knopf erscheint');
-    await druecke(level === 1 ? 'Enter' : 'Space');
-    if (level < 2) {
+    await druecke(level % 2 ? 'Enter' : 'Space');
+    if (level < anzahl - 1) {
       ok(await p.evaluate(l => LW.spiel.modus === 'spiel' && LW.spiel.levelIndex === l, level + 1), `Level ${level + 2} geladen`);
     }
   }
-  ok(await p.evaluate(() => LW.spiel.modus === 'finale'), 'Finale nach Level 3');
+  ok(await p.evaluate(() => LW.spiel.modus === 'finale'), 'Finale nach dem letzten Level');
   await p.waitForTimeout(3500);
   if (shots) await p.screenshot({ path: path.join(shots, 'finale.png') });
 
@@ -108,7 +114,7 @@ async function warte(p, fn, ms, arg) {
 
   // Physik bleibt hängen -> Level löst sich selbst
   console.log('Selbstlöse-Test (Schwerkraft aus, wartet ~15 s)');
-  await p.evaluate(() => LW.starteLevel(2));
+  await p.evaluate(() => LW.starteLevel(3));
   await p.evaluate(() => { LW.spiel.physik.engine.gravity.y = 0; });
   for (let i = 0; i < 3; i++) { await druecke('ArrowRight'); }
   // Spiegel auf 157.5, Farbe auf blau (Bot-Logik wie oben)

@@ -146,15 +146,33 @@
     S.auswahl = 0;
 
     var def = Z.MASCHINEN[L.maschine.typ];
-    S.maschine = { typ: L.maschine.typ, x: L.maschine.x, ausloeser: L.maschine.ausloeser || "sensor", wach: false, wachT: 0, sensorLadung: 0, def: def };
+    S.maschine = { typ: L.maschine.typ, x: L.maschine.x, wach: false, wachT: 0, def: def, sensorZustand: null };
+    S.sensoren = [];
+    if (def.sensor && L.maschine.sensor !== false) {
+      var eigen = { id: "maschine", x: L.maschine.x + def.sensor.dx, y: BODEN + def.sensor.dy, farbe: L.maschine.sensorFarbe || null, eingebaut: true };
+      S.maschine.sensorZustand = eigen;
+      S.sensoren.push(eigen);
+    }
+    (L.sensoren || []).forEach(function (s) { s.eingebaut = false; S.sensoren.push(s); });
+    S.sensoren.forEach(function (s) { s.ladung = 0; s.an = false; s.zittern = 0; });
+    S.tore = L.tore || [];
     S.seile = (L.seile || []).map(function (s) { s.brand = 0; s.durch = false; s.durchT = 0; s.zittern = 0; return s; });
+    S.knopfSignal = false;
+    S.knopfBeiPhysikT = null;
+    S.gruppen = bildeGruppen(L.loesung || []);
 
     S.physik = null;
     if (L.physik) {
       var hindernisse = (L.waende || []).slice();
       def.block(S.maschine).forEach(function (r) { hindernisse.push({ x: r.x, y: r.y, breite: r.b, hoehe: r.h }); });
+      (L.physik.kugeln || []).forEach(function (k) {
+        k.frei = !S.seile.some(function (s) { return s.haelt === k.id; });
+      });
+      var kisten = S.objekte.filter(function (o) { return o.typ === "kiste"; }).map(function (o) {
+        return { id: o.id, x: o.ax, y: o.ay, groesse: o.groesse || 80 };
+      });
       S.physik = LW.Physik(L.physik, {
-        boden: BODEN, breite: W, hindernisse: hindernisse,
+        boden: BODEN, breite: W, hindernisse: hindernisse, kisten: kisten,
         beiStoss: function () { A.spiele("klack", 0.06); },
         beiKnopf: function () {
           A.spiele("knopf");
@@ -204,6 +222,7 @@
         A.spiele("bums");
       } else {
         o.posIndex = ni;
+        if (o.haelt && S.physik && S.physikT < 0) { S.physikT = 0; setTimeout(function () { A.spiele("rollen"); }, 300); }
         var p = o.positionen[ni];
         o.x = p.x; o.y = p.y;
         A.spiele("kiste");
@@ -260,8 +279,9 @@
     (L.waende || []).forEach(function (w) { teile.push(polygonRechteck(w.x, w.y, w.breite, w.hoehe)); });
 
     var m = S.maschine;
-    m.def.block(m).forEach(function (r) { teile.push(polygonRechteck(r.x, r.y, r.b, r.h)); });
-    if (m.def.sensor) teile.push({ art: "sensor", id: "sensor", cx: m.x + m.def.sensor.dx, cy: BODEN + m.def.sensor.dy, r: 22 });
+    if (!m.wach) m.def.block(m).forEach(function (r) { teile.push(polygonRechteck(r.x, r.y, r.b, r.h)); });
+    S.sensoren.forEach(function (s) { teile.push({ art: "sensor", id: s.id, cx: s.x, cy: s.y, r: 22 }); });
+    S.tore.forEach(function (o, i) { teile.push({ art: "tor", id: "tor" + i, farbe: o.farbe, ax: o.x, ay: o.y1, bx: o.x, by: o.y2 }); });
 
     S.seile.forEach(function (s) {
       if (!s.durch) teile.push({ art: "seil", id: s.id, ax: s.x, ay: s.y1, bx: s.x, by: s.y2 });
@@ -284,15 +304,31 @@
     if (!dt || S.modus !== "spiel") return;
 
     var tr = S.strahl.treffer;
-    var m = S.maschine;
-    // Sensor
-    if (tr.art === "sensor" && m.ausloeser === "sensor" && !m.wach) {
-      if (m.sensorLadung === 0) A.spiele("sensor");
-      m.sensorLadung = Math.min(1, m.sensorLadung + dt * 2.8);
-      if (m.sensorLadung >= 1) aufwachen();
-    } else {
-      m.sensorLadung = Math.max(0, m.sensorLadung - dt * 2);
-    }
+    // Sensoren: laden sich auf und bleiben dann an
+    S.sensoren.forEach(function (s) {
+      var getroffen = tr.art === "sensor" && tr.id === s.id && !s.an;
+      if (getroffen && (!s.farbe || s.farbe === tr.farbe)) {
+        if (s.ladung === 0) A.spiele("sensor");
+        s.ladung = Math.min(1, s.ladung + dt * 2.8);
+        if (s.ladung >= 1) {
+          s.an = true;
+          A.spiele("ding");
+          funken(s.x, s.y, "#7dff9e", 20);
+          pruefeWach();
+        }
+      } else if (getroffen) {
+        s.zittern = 1;
+        if (Math.random() < dt * 25) funken(tr.x, tr.y, Z.farbeHex(tr.farbe), 1);
+        if (!s.falsch) A.spiele("nein", 1.5);
+        s.falsch = true;
+      } else {
+        s.falsch = false;
+        if (!s.an) s.ladung = Math.max(0, s.ladung - dt * 2);
+      }
+      s.zittern = Math.max(0, s.zittern - dt * 2);
+    });
+    // Farbtor mit falscher Farbe: Funken
+    if (tr.art === "tor" && Math.random() < dt * 20) funken(tr.x, tr.y, Z.farbeHex(tr.farbe), 1);
     // Seile
     S.seile.forEach(function (s) {
       var getroffen = tr.art === "seil" && tr.id === s.id && !s.durch;
@@ -329,6 +365,14 @@
     }
   }
 
+  // Wach, wenn alle Sensoren leuchten und der Knopf (falls es einen gibt) gedrückt ist
+  function pruefeWach() {
+    if (S.modus !== "spiel") return;
+    var alleSensoren = S.sensoren.every(function (s) { return s.an; });
+    var knopfOk = !(S.physik && S.physik.knopf) || S.knopfSignal;
+    if (alleSensoren && knopfOk) aufwachen();
+  }
+
   function aufwachen() {
     var m = S.maschine;
     if (m.wach) return;
@@ -339,13 +383,25 @@
     S.zeigeWeiter = false;
     S.hinweis.aktiv = false;
     A.spiele("aufwachen");
+    A.spiele("maschine_" + m.typ);
     setTimeout(function () { A.spiele("konfetti"); A.spiele("jubel"); }, 1000);
     S.figuren.forEach(function (f) { huepfen(f, 380); });
   }
 
   // ------------------------------------------------------------------ Hinweise
+  // Die Lösung ist in Gruppen geteilt; jede Gruppe endet mit einem Meilenstein
+  // (Seil durch, Sensor an, Knopf gedrückt). Ist er erreicht, ist die Gruppe erledigt.
+  function istMeilenstein(s) { return !!(s.seil || s.sensor || s.knopf); }
+  function bildeGruppen(l) {
+    var gruppen = [], akt = [];
+    l.forEach(function (s) { akt.push(s); if (istMeilenstein(s)) { gruppen.push(akt); akt = []; } });
+    if (akt.length) gruppen.push(akt);
+    return gruppen;
+  }
   function schrittErfuellt(s) {
     if (s.seil) { var seil = S.seile.filter(function (x) { return x.id === s.seil; })[0]; return !!(seil && seil.durch); }
+    if (s.sensor) { var sn = S.sensoren.filter(function (x) { return x.id === s.sensor; })[0]; return !!(sn && sn.an); }
+    if (s.knopf) return !!(S.physik && S.physik.knopf && S.physik.knopf.gedrueckt);
     var o = S.objekte.filter(function (x) { return x.id === s.id; })[0];
     if (!o) return true;
     if (s.winkel != null) return gleichWinkel(o.winkelZiel, s.winkel);
@@ -353,12 +409,26 @@
     if (s.farbe != null) return farbName(o) === s.farbe;
     return true;
   }
+  function gruppeFertig(g) { var l = g[g.length - 1]; return istMeilenstein(l) && schrittErfuellt(l); }
   function korrekteSchritte() {
-    return (S.level.loesung || []).filter(schrittErfuellt).length;
+    var n = 0;
+    (S.gruppen || []).forEach(function (g) {
+      if (gruppeFertig(g)) n += g.length;
+      else g.forEach(function (s) { if (!istMeilenstein(s) && schrittErfuellt(s)) n++; });
+    });
+    return n;
   }
+  // Der nächste Schritt, der noch zu tun ist (oder ein Meilenstein, auf den man wartet).
+  // Auf den Knopf wartet man nicht: der kommt von der Physik, also gleich weiter zur nächsten Gruppe.
   function offenerSchritt() {
-    var l = S.level.loesung || [];
-    for (var i = 0; i < l.length; i++) if (!schrittErfuellt(l[i])) return l[i];
+    var gr = S.gruppen || [];
+    for (var i = 0; i < gr.length; i++) {
+      var g = gr[i];
+      if (gruppeFertig(g)) continue;
+      for (var j = 0; j < g.length; j++) if (!istMeilenstein(g[j]) && !schrittErfuellt(g[j])) return g[j];
+      var letzter = g[g.length - 1];
+      if (istMeilenstein(letzter) && !letzter.knopf) return letzter;
+    }
     return null;
   }
   // Welche Taste bringt das Objekt dem Ziel näher? (+1 = hoch, -1 = runter)
@@ -380,10 +450,11 @@
 
   function updateHinweis(dt) {
     var h = S.hinweis;
-    if (S.modus !== "spiel" || S.physikT >= 0) { h.aktiv = false; return; }
+    if (S.modus !== "spiel") { h.aktiv = false; return; }
     var n = korrekteSchritte();
     if (n > h.best) { h.best = n; h.timer = 0; h.aktiv = false; }
     h.timer += dt;
+    if (!offenerSchritt()) { h.timer = 0; h.aktiv = false; } // gerade passiert etwas von selbst
     if (!h.aktiv && h.timer >= C.hinweisNachSekunden) { h.aktiv = true; A.spiele("hinweis"); }
   }
 
@@ -479,14 +550,15 @@
       berechneStrahl(dt);
 
       // Knopf -> Maschine wecken (kleine Verzögerung, Signal läuft durchs Kabel)
-      if (S.weckenIn > 0) { S.weckenIn -= dt; if (S.weckenIn <= 0) aufwachen(); }
+      if (S.weckenIn > 0) { S.weckenIn -= dt; if (S.weckenIn <= 0) { S.knopfSignal = true; pruefeWach(); } }
+      if (S.physik) S.objekte.forEach(function (o) { if (o.typ === "kiste") S.physik.setzeKiste(o.id, o.ax, o.ay); });
 
       // Physik hängt? Erst anschubsen, dann selbst lösen.
       if (S.physikT >= 0 && S.modus === "spiel") {
         S.physikT += dt;
         if (S.angeschubst === 0 && S.physikT > C.physikAnschubsenNachSekunden) { S.physik.anschubsen(); S.angeschubst = 1; }
         if (S.angeschubst === 1 && S.physikT > (C.physikAnschubsenNachSekunden + C.physikLoesenNachSekunden) / 2) { S.physik.anschubsen(); S.angeschubst = 2; }
-        if (S.physikT > C.physikLoesenNachSekunden && S.weckenIn < 0) S.physik.drueckeKnopf();
+        if (S.physikT > C.physikLoesenNachSekunden && !S.physik.knopf.gedrueckt) S.physik.drueckeKnopf();
       }
       updateHinweis(dt);
     }
@@ -535,6 +607,13 @@
       if (!seil) return;
       zx = seil.x; zy = (seil.y1 + seil.y2) / 2;
       Z.hand(ctx, zx - 40, zy + 10, t, -1.2);
+      return;
+    }
+    if (s.sensor) {
+      var sn = S.sensoren.filter(function (x) { return x.id === s.sensor; })[0];
+      if (!sn) return;
+      if (sn.y > 130) Z.hand(ctx, sn.x, sn.y - 30, t, 0);
+      else Z.hand(ctx, sn.x - 30, sn.y + 10, t, -1.2);
       return;
     }
     ziel = S.objekte.filter(function (x) { return x.id === s.id; })[0];
@@ -594,13 +673,23 @@
     ctx.drawImage(bgCanvas, 0, 0, W, H);
     (L.deko || []).forEach(function (d) { if (d.typ === "regal") Z.regal(ctx, d); });
     (L.waende || []).forEach(function (w) {
-      Z.rr(ctx, w.x, w.y, w.breite, w.hoehe, 4); ctx.fillStyle = "#3b4566"; ctx.fill();
+      Z.rr(ctx, w.x, w.y, w.breite, w.hoehe, 6); ctx.fillStyle = "#4b5577"; ctx.fill();
+      ctx.strokeStyle = "#2c3350"; ctx.lineWidth = 4; ctx.stroke();
+      ctx.fillStyle = "#8b97bd";
+      [[8, 8], [w.breite - 8, 8], [8, w.hoehe - 8], [w.breite - 8, w.hoehe - 8]].forEach(function (p) { Z.kreis(ctx, w.x + p[0], w.y + p[1], 3); ctx.fill(); });
+      ctx.strokeStyle = "rgba(255,210,31,0.5)"; ctx.lineWidth = 6;
+      for (var yy = w.y + 20; yy < w.y + w.hoehe - 10; yy += 26) { ctx.beginPath(); ctx.moveTo(w.x + 6, yy); ctx.lineTo(w.x + w.breite - 6, yy + 12); ctx.stroke(); }
     });
+    var kp = S.maschine.def.kabel(S.maschine);
+    S.sensoren.forEach(function (sn) { if (!sn.eingebaut) Z.kabel(ctx, sn, kp, sn.an, t); });
     var knopfZiel = null;
     if (S.physik && S.physik.knopf) knopfZiel = { x: S.maschine.x - 70, y: BODEN - 20 };
     Z.physik(ctx, S.physik, t, knopfZiel);
     S.seile.forEach(function (s) { Z.seil(ctx, s, t, S.physik && S.physik.kugeln[s.haelt]); });
     Z.maschine(ctx, S.maschine, t);
+    S.sensoren.forEach(function (sn) { if (!sn.eingebaut) Z.wandSensor(ctx, sn, t); });
+    var strahlFarbe = S.strahl ? S.strahl.segmente.map(function (sg) { return sg.farbe; }) : [];
+    S.tore.forEach(function (o) { Z.tor(ctx, o, t, strahlFarbe.indexOf(o.farbe) >= 0); });
     S.objekte.forEach(function (o) {
       if (o.typ === "spiegel") Z.spiegel(ctx, o, t);
       else if (o.typ === "kiste") Z.kiste(ctx, o, t);
@@ -663,7 +752,11 @@
     }
     ctx.restore();
     Z.pokal(ctx, W / 2, 300, 1.4, t);
-    for (var k = 0; k < 3; k++) Z.symbol(ctx, "stern", W / 2 - 90 + k * 90, 90 + Math.sin(t * 3 + k) * 6, 26, "#ffd21f", "#a87b00");
+    var n = LW.LEVELS.length;
+    for (var k = 0; k < n; k++) {
+      var wink = Math.PI * (0.15 + 0.7 * k / Math.max(1, n - 1));
+      Z.symbol(ctx, "stern", W / 2 - Math.cos(wink) * 330, 330 - Math.sin(wink) * 260 + Math.sin(t * 3 + k) * 6, 22, "#ffd21f", "#a87b00");
+    }
     zeichneFiguren();
     zeichnePartikel();
     if (S.zeigeWeiter) Z.playKnopf(ctx, W - 130, 520, 50, t);

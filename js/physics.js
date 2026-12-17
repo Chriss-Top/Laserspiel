@@ -40,9 +40,17 @@ LW.Physik = function (daten, opt) {
     var b = Bodies.circle(k.x, k.y, k.r, {
       density: 0.006, friction: 0.01, frictionStatic: 0.05, frictionAir: 0.0005, restitution: 0.15, label: "kugel"
     });
-    Body.setStatic(b, true); // hängt am Seil
+    if (!k.frei) Body.setStatic(b, true); // hängt am Seil
     b.lwId = k.id;
     kugeln[k.id] = b;
+    Composite.add(welt, b);
+  });
+
+  // Moritz' Kisten sind feste Körper, die er verschieben kann
+  var kisten = {};
+  (opt.kisten || []).forEach(function (k) {
+    var b = Bodies.rectangle(k.x, k.y, k.groesse, k.groesse, { isStatic: true, friction: 0.3, label: "kiste" });
+    kisten[k.id] = b;
     Composite.add(welt, b);
   });
 
@@ -103,6 +111,10 @@ LW.Physik = function (daten, opt) {
         Body.setPosition(knopf.kappe, { x: knopf.kappe.position.x, y: knopf.kappe.position.y + d });
       }
     },
+    setzeKiste: function (id, x, y) {
+      var b = kisten[id];
+      if (b && (Math.abs(b.position.x - x) > 0.01 || Math.abs(b.position.y - y) > 0.01)) Body.setPosition(b, { x: x, y: y });
+    },
     loslassen: function (id) {
       var b = kugeln[id];
       if (b && b.isStatic) {
@@ -132,7 +144,7 @@ LW.Physik = function (daten, opt) {
       }
     },
     koerper: function () {
-      return Composite.allBodies(welt).filter(function (b) { return b.label !== "rand" && b.label !== "boden"; });
+      return Composite.allBodies(welt).filter(function (b) { return b.label !== "rand" && b.label !== "boden" && b.label !== "kiste"; });
     }
   };
 };

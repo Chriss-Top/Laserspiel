@@ -30,11 +30,28 @@ Eigene Zeichnungen: PNG nach `assets/figuren/alex.png`, `moritz.png`, `leonard.p
 
 ## Level
 
-1. **Alex:** einen Spiegel einstellen – weckt die Konfettikanone
-2. **Moritz + Alex:** Kiste aus dem Strahl heben, zwei Spiegel einstellen – weckt den Kran
-3. **Leonard + Alex:** Strahl blau färben, Seil durchbrennen, Kugel rollt die Rampe hinunter, Dominosteine kippen auf den großen Knopf – weckt den Bagger
+Zehn Level, die immer kniffliger werden. Ab Level 5 müssen sich alle drei abwechseln.
 
-Seile haben eine Farbe **und** ein Symbol (rot = Herz, gelb = Stern, grün = Blatt, blau = Tropfen). Die Symbole wandern auch im Laserstrahl mit.
+| # | Wer | Aufgabe | Maschine |
+|---|---|---|---|
+| 1 | Alex | einen Spiegel einstellen | Konfettikanone |
+| 2 | Moritz, Alex | Kiste aus dem Strahl heben, zwei Spiegel | Kran |
+| 3 | Leonard, Alex | Strahl grün färben (grünes Farbtor, grüner Sensor), Spiegel schräg | Roboter |
+| 4 | Leonard, Alex | blau färben, Seil durchbrennen, Kugel → Rampe → Dominos → Knopf | Bagger |
+| 5 | alle drei | Kiste heben, zwei schräge Spiegel, blaues Farbtor | Lok |
+| 6 | alle drei | Moritz hebt die Kiste, die die Kugel festhält → Dominos → Knopf; Strahl gelb und um eine Wand herum | Konfettikanone |
+| 7 | Leonard, Alex | erst rot: Seil durchbrennen; dann umbauen und grün zum Kran-Sensor | Kran |
+| 8 | alle drei | zwei Farbräder, rotes und blaues Tor, Kiste aus dem Weg | Lok |
+| 9 | alle drei | Kugel freilassen, roter und blauer Wandsensor nacheinander | Bagger |
+| 10 | alle drei | alles zusammen: Kiste, drei Spiegel, blaues Seil, Kettenreaktion, dann rot durchs Tor | Rakete |
+
+Spielelemente:
+- **Farben mit Symbolen:** rot = Herz, gelb = Stern, grün = Blatt, blau = Tropfen. Die Symbole wandern auch im Laserstrahl mit.
+- **Seil:** brennt nur beim gleichfarbigen Strahl durch.
+- **Farbtor:** farbiges Glas, lässt nur Licht in seiner Farbe durch.
+- **Farbsensor:** wacht nur bei der richtigen Farbe auf.
+- **Wandsensoren:** leuchten nach dem Treffen dauerhaft; die Maschine wacht erst auf, wenn alle leuchten (und der Knopf gedrückt ist, falls es einen gibt).
+- **Kiste, die eine Kugel hält:** hebt Moritz sie an, rollt die Kugel los.
 
 Die Level sind reine Daten in [`js/levels.js`](js/levels.js) (Format am Dateianfang beschrieben), damit später ein Level-Editor dazukommen kann.
 
@@ -56,8 +73,8 @@ Die Level sind reine Daten in [`js/levels.js`](js/levels.js) (Format am Dateianf
 | `js/levels.js` | Level-Daten |
 | `js/game.js` | Spielablauf, Steuerung, Hinweise |
 | `js/laser.js` | Strahlverfolgung |
-| `js/physics.js` | Matter.js-Anbindung (Kugel, Rampe, Dominos, Knopf) |
-| `js/draw.js` | Grafik (Werkstatt, Figuren, Maschinen mit Gesichtern) |
+| `js/physics.js` | Matter.js-Anbindung (Kugel, Rampe, Dominos, Knopf, Kisten) |
+| `js/draw.js` | Grafik (Werkstatt, Figuren, Maschinen mit Gesichtern: Konfettikanone, Kran, Roboter, Bagger, Lok, Rakete) |
 | `js/audio.js` | Geräusche |
 
 ## Test
@@ -66,7 +83,7 @@ Die Level sind reine Daten in [`js/levels.js`](js/levels.js) (Format am Dateianf
 node tests/pfeiltasten-test.js
 ```
 
-Braucht Node und Playwright mit Chromium. Der Test spielt alle drei Level ausschließlich mit Pfeiltasten durch (Start/Weiter mit Leertaste/Enter), prüft, dass die Seite nicht scrollt, dass der Hinweis nach 20 Sekunden erscheint und dass sich Level 3 selbst löst, wenn die Physik hängen bleibt.
+Braucht Node und Playwright mit Chromium. Der Test spielt alle zehn Level ausschließlich mit Pfeiltasten durch (Start/Weiter mit Leertaste/Enter), prüft, dass die Seite nicht scrollt, dass der Hinweis nach 20 Sekunden erscheint und dass sich ein Level selbst löst, wenn die Physik hängen bleibt. Er zeigt auch, welche Figur in welcher Reihenfolge dran war.
 
 ## Online über GitHub Pages
 

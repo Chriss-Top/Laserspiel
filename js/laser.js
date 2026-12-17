@@ -66,8 +66,9 @@ LW.Laser = (function () {
       for (var i = 0; i < teile.length; i++) {
         var k = teile[i];
         if (k === ausnahme) continue;
+        if (k.art === "tor" && k.farbe === farbe) continue; // Farbglas: gleiche Farbe geht durch
         var t = Infinity;
-        if (k.art === "spiegel" || k.art === "seil") t = strahlStrecke(px, py, dx, dy, k.ax, k.ay, k.bx, k.by);
+        if (k.art === "spiegel" || k.art === "seil" || k.art === "tor") t = strahlStrecke(px, py, dx, dy, k.ax, k.ay, k.bx, k.by);
         else if (k.art === "farbrad" || k.art === "sensor" || k.art === "kreis") t = strahlKreis(px, py, dx, dy, k.cx, k.cy, k.r);
         else if (k.art === "block") t = strahlPolygon(px, py, dx, dy, k.punkte);
         if (t < bestT) { bestT = t; bestTeil = k; }
