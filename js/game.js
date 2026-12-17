@@ -3,11 +3,15 @@
   var C = LW.CONFIG, Z = LW.Zeichnen, A = LW.Audio;
   var W = Z.W, H = Z.H, BODEN = Z.BODEN, FUSS = 690;
 
-  var canvas, ctx, bgCanvas;
+  var canvas, ctx;
+  var hintergruende = {}; // vorgezeichnet je Thema
   var skala = 1, dpr = 1;
 
   var S = {
-    modus: "start",      // start | spiel | gewonnen | finale
+    modus: "welten",     // welten | spiel | gewonnen | finale
+    weltIndex: 0,
+    welt: null,
+    weltWahl: 0,
     t: 0,
     levelIndex: 0,
     objekte: [],
@@ -31,6 +35,49 @@
   function figurFuer(typ) {
     for (var i = 0; i < S.figuren.length; i++) if (kraefte(S.figuren[i].cfg).indexOf(typ) >= 0) return S.figuren[i];
     return S.figuren[0];
+  }
+
+  // ------------------------------------------------------------------ Welten & Fortschritt
+  var fortschritt = {};
+  try { fortschritt = JSON.parse(localStorage.getItem("lw-fortschritt") || "{}") || {}; } catch (e) { fortschritt = {}; }
+  function geschafft(welt) { return Math.min(welt.levels.length, fortschritt[welt.id] || 0); }
+  function speichereFortschritt() {
+    var w = S.welt;
+    fortschritt[w.id] = Math.max(fortschritt[w.id] || 0, S.levelIndex + 1);
+    try { localStorage.setItem("lw-fortschritt", JSON.stringify(fortschritt)); } catch (e) { /* egal */ }
+  }
+  function ersteOffeneWelt() {
+    for (var i = 0; i < LW.WELTEN.length; i++) if (geschafft(LW.WELTEN[i]) < LW.WELTEN[i].levels.length) return i;
+    return 0;
+  }
+  function hintergrund(thema) {
+    if (!hintergruende[thema]) {
+      var cv = document.createElement("canvas");
+      cv.width = W * 2; cv.height = H * 2;
+      var bc = cv.getContext("2d");
+      bc.scale(2, 2);
+      Z.hintergrund(bc, thema);
+      hintergruende[thema] = cv;
+    }
+    return hintergruende[thema];
+  }
+  function thema() { return S.welt ? S.welt.thema : "werkstatt"; }
+
+  function zurWeltwahl(auswahl) {
+    S.modus = "welten";
+    S.modusT = 0;
+    S.zeigeWeiter = false;
+    S.partikel = [];
+    S.weltWahl = auswahl != null ? auswahl : ersteOffeneWelt();
+    S.welt = LW.WELTEN[S.weltWahl];
+    S.vorschauT = 0;
+  }
+
+  function starteWelt(wi) {
+    S.weltIndex = wi;
+    S.welt = LW.WELTEN[wi];
+    var n = geschafft(S.welt);
+    ladeLevel(n >= S.welt.levels.length ? 0 : n);
   }
 
   // ------------------------------------------------------------------ Figuren
@@ -116,7 +163,7 @@
 
   // ------------------------------------------------------------------ Level
   function ladeLevel(i) {
-    var L = JSON.parse(JSON.stringify(LW.LEVELS[i]));
+    var L = JSON.parse(JSON.stringify(S.welt.levels[i]));
     S.levelIndex = i;
     S.level = L;
     S.modus = "spiel";
@@ -156,6 +203,7 @@
     (L.sensoren || []).forEach(function (s) { s.eingebaut = false; S.sensoren.push(s); });
     S.sensoren.forEach(function (s) { s.ladung = 0; s.an = false; s.zittern = 0; });
     S.tore = L.tore || [];
+    S.portale = L.portale || [];
     S.seile = (L.seile || []).map(function (s) { s.brand = 0; s.durch = false; s.durchT = 0; s.zittern = 0; return s; });
     S.knopfSignal = false;
     S.knopfBeiPhysikT = null;
@@ -173,6 +221,7 @@
       });
       S.physik = LW.Physik(L.physik, {
         boden: BODEN, breite: W, hindernisse: hindernisse, kisten: kisten,
+        schwerkraft: S.welt.schwerkraft || 1, wasser: !!S.welt.wasser,
         beiStoss: function () { A.spiele("klack", 0.06); },
         beiKnopf: function () {
           A.spiele("knopf");
@@ -243,13 +292,13 @@
 
   function weiter() {
     A.init();
-    if (S.modus === "start") { A.spiele("start"); ladeLevel(0); return; }
+    if (S.modus === "welten") { if (S.modusT > 0.3) { A.spiele("start"); starteWelt(S.weltWahl); } return; }
     if (S.modus === "gewonnen" && S.zeigeWeiter) {
-      if (S.levelIndex < LW.LEVELS.length - 1) { A.spiele("start"); ladeLevel(S.levelIndex + 1); }
+      if (S.levelIndex < S.welt.levels.length - 1) { A.spiele("start"); ladeLevel(S.levelIndex + 1); }
       else { S.modus = "finale"; S.modusT = 0; S.zeigeWeiter = false; A.spiele("finale"); }
       return;
     }
-    if (S.modus === "finale" && S.zeigeWeiter) { A.spiele("start"); ladeLevel(0); }
+    if (S.modus === "finale" && S.zeigeWeiter) { A.spiele("start"); zurWeltwahl((S.weltIndex + 1) % LW.WELTEN.length); }
   }
 
   // ------------------------------------------------------------------ Laser
@@ -268,7 +317,7 @@
     S.objekte.forEach(function (o) {
       if (o.typ === "spiegel") {
         var a = o.winkelAnzeige * Math.PI / 180, h = (o.laenge || 96) / 2;
-        teile.push({ art: "spiegel", id: o.id, ax: o.x - Math.cos(a) * h, ay: o.y - Math.sin(a) * h, bx: o.x + Math.cos(a) * h, by: o.y + Math.sin(a) * h });
+        teile.push({ art: "spiegel", id: o.id, halb: !!o.halb, ax: o.x - Math.cos(a) * h, ay: o.y - Math.sin(a) * h, bx: o.x + Math.cos(a) * h, by: o.y + Math.sin(a) * h });
       } else if (o.typ === "kiste") {
         var s = o.groesse || 80;
         teile.push(polygonRechteck(o.ax - s / 2, o.ay - s / 2, s, s));
@@ -281,7 +330,14 @@
     var m = S.maschine;
     if (!m.wach) m.def.block(m).forEach(function (r) { teile.push(polygonRechteck(r.x, r.y, r.b, r.h)); });
     S.sensoren.forEach(function (s) { teile.push({ art: "sensor", id: s.id, cx: s.x, cy: s.y, r: 22 }); });
-    S.tore.forEach(function (o, i) { teile.push({ art: "tor", id: "tor" + i, farbe: o.farbe, ax: o.x, ay: o.y1, bx: o.x, by: o.y2 }); });
+    S.portale.forEach(function (p, i) {
+      teile.push({ art: "portal", id: "portal" + i + "a", cx: p.a.x, cy: p.a.y, r: 26, ziel: p.b });
+      teile.push({ art: "portal", id: "portal" + i + "b", cx: p.b.x, cy: p.b.y, r: 26, ziel: p.a });
+    });
+    S.tore.forEach(function (o, i) {
+      if (o.x1 != null) teile.push({ art: "tor", id: "tor" + i, farbe: o.farbe, ax: o.x1, ay: o.y, bx: o.x2, by: o.y });
+      else teile.push({ art: "tor", id: "tor" + i, farbe: o.farbe, ax: o.x, ay: o.y1, bx: o.x, by: o.y2 });
+    });
 
     S.seile.forEach(function (s) {
       if (!s.durch) teile.push({ art: "seil", id: s.id, ax: s.x, ay: s.y1, bx: s.x, by: s.y2 });
@@ -303,10 +359,15 @@
     S.strahl = LW.Laser.verfolgen(start, L.laser.winkel, L.laser.farbe, teileSammeln(), { b: W, h: BODEN });
     if (!dt || S.modus !== "spiel") return;
 
-    var tr = S.strahl.treffer;
+    // Treffer auf ein Teil suchen; passt eine Farbe, wird dieser Treffer bevorzugt
+    function trefferAuf(art, id, farbe) {
+      var liste = S.strahl.treffer.filter(function (h) { return h.art === art && h.id === id; });
+      return liste.filter(function (h) { return !farbe || h.farbe === farbe; })[0] || liste[0] || { art: "nichts" };
+    }
     // Sensoren: laden sich auf und bleiben dann an
     S.sensoren.forEach(function (s) {
-      var getroffen = tr.art === "sensor" && tr.id === s.id && !s.an;
+      var tr = trefferAuf("sensor", s.id, s.farbe);
+      var getroffen = tr.art === "sensor" && !s.an;
       if (getroffen && (!s.farbe || s.farbe === tr.farbe)) {
         if (s.ladung === 0) A.spiele("sensor");
         s.ladung = Math.min(1, s.ladung + dt * 2.8);
@@ -328,10 +389,11 @@
       s.zittern = Math.max(0, s.zittern - dt * 2);
     });
     // Farbtor mit falscher Farbe: Funken
-    if (tr.art === "tor" && Math.random() < dt * 20) funken(tr.x, tr.y, Z.farbeHex(tr.farbe), 1);
+    S.strahl.treffer.forEach(function (tr) { if (tr.art === "tor" && Math.random() < dt * 20) funken(tr.x, tr.y, Z.farbeHex(tr.farbe), 1); });
     // Seile
     S.seile.forEach(function (s) {
-      var getroffen = tr.art === "seil" && tr.id === s.id && !s.durch;
+      var tr = trefferAuf("seil", s.id, s.farbe);
+      var getroffen = tr.art === "seil" && !s.durch;
       if (getroffen && tr.farbe === s.farbe) {
         s.brand += dt / 0.9;
         s.brandY = tr.y;
@@ -382,6 +444,7 @@
     S.modusT = 0;
     S.zeigeWeiter = false;
     S.hinweis.aktiv = false;
+    speichereFortschritt();
     A.spiele("aufwachen");
     A.spiele("maschine_" + m.typ);
     setTimeout(function () { A.spiele("konfetti"); A.spiele("jubel"); }, 1000);
@@ -491,6 +554,8 @@
         q.x += Math.sin(q.rot * 0.7) * 30 * dt;
       } else if (q.art === "rauch") {
         q.groesse += dt * 14;
+      } else if (q.art === "blase") {
+        q.vx = Math.sin(q.leben * 6) * 25;
       } else {
         q.vy += 600 * dt;
       }
@@ -517,6 +582,10 @@
         ctx.fillStyle = q.farbe; Z.kreis(ctx, q.x, q.y, q.groesse); ctx.fill();
       } else if (q.art === "stern") {
         Z.symbol(ctx, "stern", q.x, q.y, q.groesse, q.farbe, null);
+      } else if (q.art === "blase") {
+        ctx.strokeStyle = "rgba(220,245,255,0.8)"; ctx.lineWidth = 2;
+        Z.kreis(ctx, q.x, q.y, q.groesse); ctx.stroke();
+        ctx.fillStyle = "rgba(255,255,255,0.7)"; Z.kreis(ctx, q.x - q.groesse * 0.35, q.y - q.groesse * 0.35, q.groesse * 0.25); ctx.fill();
       } else {
         ctx.fillStyle = q.farbe; Z.kreis(ctx, q.x, q.y, q.groesse); ctx.fill();
       }
@@ -576,6 +645,9 @@
         konfetti(mund.x, mund.y, -Math.PI / 2, 0.8, 140, 800);
       }
       if (m.wachT > 1 && m.wachT < 4) konfettiRegen(Math.random() < dt * 30 ? 2 : 0);
+      if (thema() === "unterwasser" && m.wachT < 4 && Math.random() < dt * 25) {
+        S.partikel.push({ art: "blase", x: mund.x + zufall(-60, 60), y: mund.y + zufall(0, 60), vx: zufall(-20, 20), vy: zufall(-160, -80), leben: 2.5, max: 2.5, farbe: "#bfe6ff", groesse: zufall(4, 10) });
+      }
       if (!S.zeigeWeiter && S.modusT > C.weiterNachSekunden) S.zeigeWeiter = true;
     }
 
@@ -585,7 +657,8 @@
       if (!S.zeigeWeiter && S.modusT > 3) S.zeigeWeiter = true;
       S.figuren.forEach(function (f, i) { f.zielX = W / 2 - 150 + i * 150; });
     }
-    if (S.modus === "start") {
+    if (S.modus === "welten") {
+      S.vorschauT = (S.vorschauT || 0) + dt;
       S.figuren.forEach(function (f, i) { f.zielX = W / 2 - 150 + i * 150; f.x = f.zielX; });
       if (Math.random() < dt * 0.6) huepfen(S.figuren[(Math.random() * S.figuren.length) | 0], 260);
     }
@@ -670,7 +743,8 @@
 
   function zeichneSzene() {
     var t = S.t, L = S.level;
-    ctx.drawImage(bgCanvas, 0, 0, W, H);
+    ctx.drawImage(hintergrund(thema()), 0, 0, W, H);
+    Z.umgebung(ctx, thema(), t);
     (L.deko || []).forEach(function (d) { if (d.typ === "regal") Z.regal(ctx, d); });
     (L.waende || []).forEach(function (w) {
       Z.rr(ctx, w.x, w.y, w.breite, w.hoehe, 6); ctx.fillStyle = "#4b5577"; ctx.fill();
@@ -690,9 +764,10 @@
     S.sensoren.forEach(function (sn) { if (!sn.eingebaut) Z.wandSensor(ctx, sn, t); });
     var strahlFarbe = S.strahl ? S.strahl.segmente.map(function (sg) { return sg.farbe; }) : [];
     S.tore.forEach(function (o) { Z.tor(ctx, o, t, strahlFarbe.indexOf(o.farbe) >= 0); });
+    S.portale.forEach(function (p, i) { Z.portal(ctx, p.a.x, p.a.y, i, t); Z.portal(ctx, p.b.x, p.b.y, i, t); });
     S.objekte.forEach(function (o) {
       if (o.typ === "spiegel") Z.spiegel(ctx, o, t);
-      else if (o.typ === "kiste") Z.kiste(ctx, o, t);
+      else if (o.typ === "kiste") Z.kiste(ctx, o, t, thema());
       else if (o.typ === "farbrad") Z.farbrad(ctx, o, t);
     });
     Z.laserKanone(ctx, L.laser, t, L.laser.farbe);
@@ -716,25 +791,65 @@
   function zeichneUI() {
     Z.lautsprecher(ctx, W - 45, 42, A.istStumm());
     if (S.modus === "spiel" || S.modus === "gewonnen") {
-      Z.levelPunkte(ctx, LW.LEVELS.length, S.levelIndex + (S.modus === "gewonnen" ? 1 : 0), S.t);
+      Z.levelPunkte(ctx, S.welt.levels.length, S.levelIndex + (S.modus === "gewonnen" ? 1 : 0), S.t);
+      Z.hausKnopf(ctx, 45, 42, S.welt.farbe);
     }
   }
 
-  function zeichneStart() {
+  // Weltauswahl: drei Karten mit Vorschau, Maschine und Sternen
+  var KARTE = { b: 320, h: 300, y: 110, abstand: 400 };
+  function karteX(i) { return W / 2 + (i - (LW.WELTEN.length - 1) / 2) * KARTE.abstand; }
+
+  function zeichneWeltwahl() {
     var t = S.t;
-    ctx.drawImage(bgCanvas, 0, 0, W, H);
-    // dekorativer Zickzack-Laser
-    var pts = [[0, 170], [260, 260], [520, 150], [780, 260], [1040, 150], [1280, 240]];
-    var seg = [];
-    var farben = C.farbReihenfolge;
-    for (var i = 0; i < pts.length - 1; i++) seg.push({ x1: pts[i][0], y1: pts[i][1], x2: pts[i + 1][0], y2: pts[i + 1][1], farbe: farben[i % farben.length] });
-    Z.strahl(ctx, { segmente: seg, reflexe: [] }, t);
-    for (var k = 1; k < pts.length - 1; k++) {
-      ctx.save(); ctx.translate(pts[k][0], pts[k][1]);
-      ctx.fillStyle = "#e6f6ff"; Z.rr(ctx, -30, -5, 60, 10, 5); ctx.fill();
+    var aktuell = LW.WELTEN[S.weltWahl];
+    ctx.drawImage(hintergrund(aktuell.thema), 0, 0, W, H);
+    Z.umgebung(ctx, aktuell.thema, t);
+    ctx.fillStyle = "rgba(5,6,15,0.45)";
+    ctx.fillRect(0, 0, W, H);
+    LW.WELTEN.forEach(function (w, i) {
+      var gewaehlt = i === S.weltWahl;
+      var cx = karteX(i), x = cx - KARTE.b / 2, y = KARTE.y;
+      var sk = gewaehlt ? 1.06 + Math.sin(t * 3) * 0.015 : 0.92;
+      ctx.save();
+      ctx.translate(cx, y + KARTE.h / 2);
+      ctx.scale(sk, sk);
+      ctx.translate(-cx, -(y + KARTE.h / 2));
+      // Leuchten
+      if (gewaehlt) {
+        ctx.shadowColor = w.farbe; ctx.shadowBlur = 40;
+        Z.rr(ctx, x, y, KARTE.b, KARTE.h, 26); ctx.fillStyle = w.farbe; ctx.fill();
+        ctx.shadowBlur = 0;
+      }
+      // Ausschnitt der Welt
+      ctx.save();
+      Z.rr(ctx, x, y, KARTE.b, KARTE.h, 26); ctx.clip();
+      ctx.translate(x, y);
+      ctx.scale(0.5, 0.5);
+      ctx.translate(-320, -120);
+      ctx.drawImage(hintergrund(w.thema), 0, 0, W, H);
+      Z.umgebung(ctx, w.thema, t);
+      var m = { typ: w.vorschau, x: 640, wach: gewaehlt, wachT: gewaehlt ? S.vorschauT : 0, vorschau: true, def: Z.MASCHINEN[w.vorschau] };
+      var def = Z.MASCHINEN[w.vorschau];
+      if (def.sensor) m.sensorZustand = { ladung: 0, an: gewaehlt, farbe: null };
+      Z.maschine(ctx, m, t);
+      if (!gewaehlt) { ctx.fillStyle = "rgba(5,6,15,0.45)"; ctx.fillRect(0, 0, W, H); }
       ctx.restore();
-    }
-    Z.playKnopf(ctx, W / 2, 420, 72, t);
+      Z.rr(ctx, x, y, KARTE.b, KARTE.h, 26);
+      ctx.strokeStyle = gewaehlt ? "#ffffff" : w.farbe; ctx.lineWidth = gewaehlt ? 6 : 4; ctx.stroke();
+      // Sterne für geschaffte Level
+      var n = w.levels.length, g = geschafft(w);
+      for (var k = 0; k < n; k++) {
+        var sx = cx - (n - 1) * 14 + k * 28, sy = y + KARTE.h + 30;
+        if (k < g) Z.symbol(ctx, "stern", sx, sy, 12, "#ffd21f", "#a87b00");
+        else { ctx.strokeStyle = "rgba(255,255,255,0.45)"; ctx.lineWidth = 2; Z.kreis(ctx, sx, sy, 7); ctx.stroke(); }
+      }
+      if (gewaehlt) Z.playKnopf(ctx, x + KARTE.b - 38, y + KARTE.h - 38, 30, t);
+      ctx.restore();
+    });
+    // Pfeile links/rechts als Bild-Hinweis
+    Z.taste(ctx, 60, 260, "links", t, false);
+    Z.taste(ctx, W - 60, 260, "rechts", t, false);
     zeichneFiguren();
     zeichnePartikel();
     Z.lautsprecher(ctx, W - 45, 42, A.istStumm());
@@ -742,7 +857,8 @@
 
   function zeichneFinale() {
     var t = S.t;
-    ctx.drawImage(bgCanvas, 0, 0, W, H);
+    ctx.drawImage(hintergrund(thema()), 0, 0, W, H);
+    Z.umgebung(ctx, thema(), t);
     ctx.save();
     ctx.globalCompositeOperation = "lighter";
     for (var i = 0; i < 12; i++) {
@@ -752,7 +868,7 @@
     }
     ctx.restore();
     Z.pokal(ctx, W / 2, 300, 1.4, t);
-    var n = LW.LEVELS.length;
+    var n = S.welt.levels.length;
     for (var k = 0; k < n; k++) {
       var wink = Math.PI * (0.15 + 0.7 * k / Math.max(1, n - 1));
       Z.symbol(ctx, "stern", W / 2 - Math.cos(wink) * 330, 330 - Math.sin(wink) * 260 + Math.sin(t * 3 + k) * 6, 22, "#ffd21f", "#a87b00");
@@ -766,7 +882,8 @@
   function zeichne() {
     ctx.setTransform(skala * dpr, 0, 0, skala * dpr, 0, 0);
     ctx.clearRect(0, 0, W, H);
-    if (S.modus === "start") { zeichneStart(); return; }
+    Z.setzeThema(thema());
+    if (S.modus === "welten") { zeichneWeltwahl(); return; }
     if (S.modus === "finale") { zeichneFinale(); return; }
     zeichneSzene();
     zeichneHinweisFiguren();
@@ -787,6 +904,17 @@
     if (e.repeat && (e.key === " " || e.key === "Enter")) return;
     var k = e.key;
     if (k === "m" || k === "M") { A.umschalten(); return; }
+    if (k === "Escape" && S.modus !== "welten") { zurWeltwahl(S.weltIndex); return; }
+    if (S.modus === "welten") {
+      var n = LW.WELTEN.length;
+      if (k === "ArrowLeft" || k === "ArrowRight") {
+        S.weltWahl = (S.weltWahl + (k === "ArrowLeft" ? -1 : 1) + n) % n;
+        S.welt = LW.WELTEN[S.weltWahl];
+        S.vorschauT = 0;
+        A.spiele("auswahl");
+      } else if (k === " " || k === "Spacebar" || k === "Enter" || k === "ArrowUp") weiter();
+      return;
+    }
     if (S.modus === "spiel") {
       if (k === "ArrowLeft") waehle(-1);
       else if (k === "ArrowRight") waehle(1);
@@ -795,8 +923,7 @@
       return;
     }
     if (k === " " || k === "Spacebar" || k === "Enter") weiter();
-    else if (k.indexOf("Arrow") === 0 && S.modus !== "start" && S.zeigeWeiter) weiter();
-    else if (k.indexOf("Arrow") === 0 && S.modus === "start" && S.modusT > 0.5) weiter();
+    else if (k.indexOf("Arrow") === 0 && S.zeigeWeiter) weiter();
   }
 
   function zeiger(e) {
@@ -806,6 +933,15 @@
     var x = (e.clientX - r.left) / r.width * W;
     var y = (e.clientY - r.top) / r.height * H;
     if (Math.hypot(x - (W - 45), y - 42) < 34) { A.umschalten(); return; }
+    if (S.modus === "welten") {
+      for (var i = 0; i < LW.WELTEN.length; i++) {
+        if (Math.abs(x - karteX(i)) < KARTE.b / 2 && y > KARTE.y - 10 && y < KARTE.y + KARTE.h + 50) {
+          S.weltWahl = i; S.welt = LW.WELTEN[i]; S.modusT = 1; weiter(); return;
+        }
+      }
+      return;
+    }
+    if ((S.modus === "spiel" || S.modus === "gewonnen") && Math.hypot(x - 45, y - 42) < 32) { zurWeltwahl(S.weltIndex); return; }
     if (S.modus !== "spiel") { weiter(); return; }
     var best = null, bestD = Infinity;
     S.objekte.forEach(function (o, i) {
@@ -834,12 +970,9 @@
   function init() {
     canvas = document.getElementById("spiel");
     ctx = canvas.getContext("2d");
-    bgCanvas = document.createElement("canvas");
-    bgCanvas.width = W * 2; bgCanvas.height = H * 2;
-    var bc = bgCanvas.getContext("2d");
-    bc.scale(2, 2);
-    Z.hintergrund(bc);
+    LW.WELTEN.forEach(function (w) { hintergrund(w.thema); });
     erzeugeFiguren();
+    zurWeltwahl();
     groesse();
     window.addEventListener("resize", groesse);
     window.addEventListener("keydown", taste, { passive: false });
@@ -857,6 +990,11 @@
     requestAnimationFrame(schleife);
   }
 
-  LW.starteLevel = function (i) { ladeLevel(i); }; // für Tests / Editor
+  // für Tests und einen späteren Level-Editor
+  LW.starteLevel = function (i, welt) {
+    if (welt != null) { S.weltIndex = welt; S.welt = LW.WELTEN[welt]; }
+    if (!S.welt) S.welt = LW.WELTEN[S.weltIndex];
+    ladeLevel(i);
+  };
   window.addEventListener("load", init);
 })();

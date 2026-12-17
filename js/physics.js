@@ -7,7 +7,9 @@ LW.Physik = function (daten, opt) {
   var BODEN = opt.boden, BREITE = opt.breite;
 
   var engine = Engine.create();
-  engine.gravity.y = 1;
+  engine.gravity.y = opt.schwerkraft || 1;
+  var wasser = opt.wasser ? 1 : 0;
+  var leicht = wasser || (opt.schwerkraft || 1) < 1;
   engine.positionIterations = 10;
   engine.velocityIterations = 8;
   var welt = engine.world;
@@ -38,7 +40,7 @@ LW.Physik = function (daten, opt) {
   var kugeln = {};
   (daten.kugeln || []).forEach(function (k) {
     var b = Bodies.circle(k.x, k.y, k.r, {
-      density: 0.006, friction: 0.01, frictionStatic: 0.05, frictionAir: 0.0005, restitution: 0.15, label: "kugel"
+      density: 0.006, friction: 0.01, frictionStatic: 0.05, frictionAir: 0.0005 + wasser * 0.006, restitution: 0.15, label: "kugel"
     });
     if (!k.frei) Body.setStatic(b, true); // hängt am Seil
     b.lwId = k.id;
@@ -57,7 +59,11 @@ LW.Physik = function (daten, opt) {
   var dominos = (daten.dominos || []).map(function (d, i) {
     var w = d.breite || 14, h = d.hoehe || 80;
     var b = Bodies.rectangle(d.x, BODEN - h / 2, w, h, {
-      density: 0.0015, friction: 0.35, frictionStatic: 0.6, restitution: 0.05, label: "domino"
+      density: 0.0015, restitution: 0.05, label: "domino",
+      // Auf dem Mond und unter Wasser ist alles träger: dort rutschen die Dominos leichter,
+      // damit die Kette nicht aneinander gelehnt stehen bleibt
+      friction: leicht ? 0.08 : 0.35, frictionStatic: leicht ? 0.15 : 0.6,
+      frictionAir: leicht ? 0.003 + wasser * 0.004 : 0.01
     });
     b.lwNr = i;
     Composite.add(welt, b);
@@ -130,15 +136,20 @@ LW.Physik = function (daten, opt) {
     },
     // Hilfe, falls etwas hängen bleibt
     anschubsen: function () {
+      // immer in Richtung Knopf schubsen
+      var zielX = knopf ? knopf.x : BREITE;
       Object.keys(kugeln).forEach(function (k) {
         var b = kugeln[k];
-        if (!b.isStatic) Body.setVelocity(b, { x: b.velocity.x + 4, y: b.velocity.y - 2 });
+        var r = zielX >= b.position.x ? 1 : -1;
+        if (!b.isStatic) Body.setVelocity(b, { x: b.velocity.x + 4 * r, y: b.velocity.y - 2 });
       });
-      for (var i = 0; i < dominos.length; i++) {
-        var d = dominos[i];
+      var reihe = dominos.slice().sort(function (a, b) { return Math.abs(b.position.x - zielX) - Math.abs(a.position.x - zielX); });
+      for (var i = 0; i < reihe.length; i++) {
+        var d = reihe[i];
+        var rd = zielX >= d.position.x ? 1 : -1;
         if (Math.abs(d.angle) < 0.6) {
-          Body.setAngularVelocity(d, 0.08);
-          Body.setVelocity(d, { x: 1.5, y: 0 });
+          Body.setAngularVelocity(d, 0.08 * rd);
+          Body.setVelocity(d, { x: 1.5 * rd, y: 0 });
           break;
         }
       }

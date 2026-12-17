@@ -1,6 +1,6 @@
 /*
- * Browser-Test: Alle 10 Level nur mit den Pfeiltasten lösen.
- * Start und "nächstes Level" per Leertaste/Enter.
+ * Browser-Test: Alle 3 Welten mit je 10 Leveln nur mit den Pfeiltasten lösen.
+ * Weltauswahl mit Pfeil links/rechts, Start und "nächstes Level" per Leertaste/Enter.
  *
  * Aufruf:  node tests/pfeiltasten-test.js [screenshot-ordner]
  * Benötigt Playwright (require('playwright')) mit Chromium.
@@ -47,54 +47,75 @@ async function warte(p, fn, ms, arg) {
   const benutzt = new Set();
   async function druecke(k) { benutzt.add(k); await p.keyboard.press(k); }
 
-  ok(await p.evaluate(() => LW.spiel.modus === 'start'), 'Startbildschirm');
-  await druecke('Space');
-  ok(await p.evaluate(() => LW.spiel.modus === 'spiel' && LW.spiel.levelIndex === 0), 'Leertaste startet Level 1');
+  ok(await p.evaluate(() => LW.spiel.modus === 'welten'), 'Weltauswahl beim Start');
+  const welten = await p.evaluate(() => LW.WELTEN.map(w => ({ id: w.id, n: w.levels.length })));
+  ok(welten.length === 3 && welten.every(w => w.n === 10), `${welten.length} Welten: ` + welten.map(w => `${w.id} (${w.n})`).join(', '));
+  await druecke('ArrowRight');
+  ok(await p.evaluate(() => LW.spiel.weltWahl === 1), 'Pfeil rechts wählt die nächste Welt');
+  await druecke('ArrowLeft');
+  ok(await p.evaluate(() => LW.spiel.weltWahl === 0), 'Pfeil links wählt zurück');
+  if (shots) await p.screenshot({ path: path.join(shots, 'welten.png') });
 
-  const anzahl = await p.evaluate(() => LW.LEVELS.length);
-  ok(anzahl === 10, `${anzahl} Level vorhanden`);
-  for (let level = 0; level < anzahl; level++) {
-    const start = Date.now();
-    let pfeile = 0;
-    const wer = [];
-    while (Date.now() - start < 60000) {
-      const z = await p.evaluate(() => {
-        const S = LW.spiel;
-        if (S.modus !== 'spiel') return { modus: S.modus };
-        const s = LW.hilfe.offenerSchritt();
-        if (!s || s.seil) return { modus: S.modus, warten: true };
-        const idx = S.objekte.findIndex(o => o.id === s.id);
-        const pos = S.reihenfolge.indexOf(idx);
-        if (pos !== S.auswahl) return { modus: S.modus, taste: 'ArrowRight' };
-        const o = S.objekte[idx];
-        const fig = S.figuren.find(f => [].concat(f.cfg.kraft).includes(o.typ)) || S.figuren[0];
-        return { modus: S.modus, taste: LW.hilfe.tasteFuerSchritt(s, o) > 0 ? 'ArrowUp' : 'ArrowDown', wer: fig.cfg.name };
-      });
-      if (z.modus !== 'spiel') break;
-      if (z.taste) { await druecke(z.taste); pfeile++; }
-      if (z.wer && wer[wer.length - 1] !== z.wer) wer.push(z.wer);
-      await p.waitForTimeout(z.warten ? 200 : 280);
-    }
-    const info = await p.evaluate(() => ({
-      modus: LW.spiel.modus, wach: LW.spiel.maschine.wach, typ: LW.spiel.maschine.typ,
-      knopfT: LW.spiel.knopfBeiPhysikT, physikT: LW.spiel.physikT, physik: !!LW.spiel.physik
-    }));
-    console.log(`Level ${level + 1}: ${wer.join(' → ')}`);
-    ok(info.wach && info.modus === 'gewonnen', `Maschine "${info.typ}" ist aufgewacht (${pfeile} Pfeiltasten, ${((Date.now() - start) / 1000).toFixed(1)} s)`);
-    if (info.physik) {
-      ok(info.knopfT != null && info.knopfT < 7, `Kettenreaktion drückt den Knopf von selbst (nach ${info.knopfT != null ? info.knopfT.toFixed(1) : '?'} s, ohne Hilfe)`);
-    }
-    await p.waitForTimeout(1500);
-    if (shots) await p.screenshot({ path: path.join(shots, `gewonnen-${level + 1}.png`) });
-    ok(await warte(p, () => LW.spiel.zeigeWeiter, 5000), 'Weiter-Knopf erscheint');
-    await druecke(level % 2 ? 'Enter' : 'Space');
-    if (level < anzahl - 1) {
-      ok(await p.evaluate(l => LW.spiel.modus === 'spiel' && LW.spiel.levelIndex === l, level + 1), `Level ${level + 2} geladen`);
-    }
+  // nur eine Welt testen: WELT=2 node tests/pfeiltasten-test.js
+  const nurWelt = process.env.WELT ? parseInt(process.env.WELT, 10) - 1 : null;
+  if (nurWelt != null) {
+    for (let i = 0; i < nurWelt; i++) await druecke('ArrowRight');
   }
-  ok(await p.evaluate(() => LW.spiel.modus === 'finale'), 'Finale nach dem letzten Level');
-  await p.waitForTimeout(3500);
-  if (shots) await p.screenshot({ path: path.join(shots, 'finale.png') });
+
+  for (let w = nurWelt != null ? nurWelt : 0; w < (nurWelt != null ? nurWelt + 1 : welten.length); w++) {
+    await p.waitForTimeout(400);
+    ok(await p.evaluate(w => LW.spiel.modus === 'welten' && LW.spiel.weltWahl === w, w), `Welt ${w + 1} (${welten[w].id}) ist ausgewählt`);
+    if (shots) await p.screenshot({ path: path.join(shots, `welt-${w + 1}-auswahl.png`) });
+    await druecke('Space');
+    ok(await p.evaluate(w => LW.spiel.modus === 'spiel' && LW.spiel.weltIndex === w && LW.spiel.levelIndex === 0, w), `Leertaste startet Welt ${w + 1}, Level 1`);
+
+    const anzahl = welten[w].n;
+    for (let level = 0; level < anzahl; level++) {
+      if (shots) { await p.waitForTimeout(300); await p.screenshot({ path: path.join(shots, `w${w + 1}-l${level + 1}-start.png`) }); }
+      const start = Date.now();
+      let pfeile = 0;
+      const wer = [];
+      while (Date.now() - start < 60000) {
+        const z = await p.evaluate(() => {
+          const S = LW.spiel;
+          if (S.modus !== 'spiel') return { modus: S.modus };
+          const s = LW.hilfe.offenerSchritt();
+          if (!s || s.seil) return { modus: S.modus, warten: true };
+          const idx = S.objekte.findIndex(o => o.id === s.id);
+          const pos = S.reihenfolge.indexOf(idx);
+          if (pos !== S.auswahl) return { modus: S.modus, taste: 'ArrowRight' };
+          const o = S.objekte[idx];
+          const fig = S.figuren.find(f => [].concat(f.cfg.kraft).includes(o.typ)) || S.figuren[0];
+          return { modus: S.modus, taste: LW.hilfe.tasteFuerSchritt(s, o) > 0 ? 'ArrowUp' : 'ArrowDown', wer: fig.cfg.name };
+        });
+        if (z.modus !== 'spiel') break;
+        if (z.taste) { await druecke(z.taste); pfeile++; }
+        if (z.wer && wer[wer.length - 1] !== z.wer) wer.push(z.wer);
+        await p.waitForTimeout(z.warten ? 200 : 250);
+      }
+      const info = await p.evaluate(() => ({
+        modus: LW.spiel.modus, wach: LW.spiel.maschine.wach, typ: LW.spiel.maschine.typ,
+        knopfT: LW.spiel.knopfBeiPhysikT, physik: !!LW.spiel.physik
+      }));
+      console.log(`Welt ${w + 1} Level ${level + 1}: ${wer.join(' → ')}`);
+      ok(info.wach && info.modus === 'gewonnen', `Maschine "${info.typ}" ist aufgewacht (${pfeile} Pfeiltasten, ${((Date.now() - start) / 1000).toFixed(1)} s)`);
+      if (info.physik) {
+        ok(info.knopfT != null && info.knopfT < 7, `Kettenreaktion drückt den Knopf von selbst (nach ${info.knopfT != null ? info.knopfT.toFixed(1) : '?'} s, ohne Hilfe)`);
+      }
+      await p.waitForTimeout(1500);
+      if (shots) await p.screenshot({ path: path.join(shots, `w${w + 1}-l${level + 1}-gewonnen.png`) });
+      ok(await warte(p, () => LW.spiel.zeigeWeiter, 5000), 'Weiter-Knopf erscheint');
+      await druecke(level % 2 ? 'Enter' : 'Space');
+      if (level < anzahl - 1) {
+        ok(await p.evaluate(l => LW.spiel.modus === 'spiel' && LW.spiel.levelIndex === l, level + 1), `Level ${level + 2} geladen`);
+      }
+    }
+    ok(await p.evaluate(() => LW.spiel.modus === 'finale'), `Finale nach dem letzten Level von Welt ${w + 1}`);
+    await p.waitForTimeout(3500);
+    if (shots) await p.screenshot({ path: path.join(shots, `finale-${w + 1}.png`) });
+    await druecke('Space');
+    ok(await p.evaluate(w => LW.spiel.modus === 'welten' && LW.spiel.weltWahl === (w + 1) % 3, w), 'Zurück zur Weltauswahl, nächste Welt ist gewählt');
+  }
 
   const tasten = await p.evaluate(() => window.__tasten);
   ok(tasten.every(t => t[1]), 'Alle Pfeiltasten/Leertaste/Enter wurden abgefangen (preventDefault)');
@@ -103,7 +124,7 @@ async function warte(p, fn, ms, arg) {
 
   // Hinweis nach ~20 Sekunden ohne Fortschritt
   console.log('Hinweis-Test (wartet ~21 s)');
-  await p.evaluate(() => LW.starteLevel(1));
+  await p.evaluate(() => LW.starteLevel(1, 0));
   await p.waitForTimeout(19000);
   ok(await p.evaluate(() => !LW.spiel.hinweis.aktiv), 'Vor 20 s kein Hinweis');
   ok(await warte(p, () => LW.spiel.hinweis.aktiv, 3000), 'Hinweis erscheint nach ~20 s');
@@ -114,7 +135,7 @@ async function warte(p, fn, ms, arg) {
 
   // Physik bleibt hängen -> Level löst sich selbst
   console.log('Selbstlöse-Test (Schwerkraft aus, wartet ~15 s)');
-  await p.evaluate(() => LW.starteLevel(3));
+  await p.evaluate(() => LW.starteLevel(3, 0));
   await p.evaluate(() => { LW.spiel.physik.engine.gravity.y = 0; });
   for (let i = 0; i < 3; i++) { await druecke('ArrowRight'); }
   // Spiegel auf 157.5, Farbe auf blau (Bot-Logik wie oben)

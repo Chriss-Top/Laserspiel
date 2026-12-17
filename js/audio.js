@@ -145,6 +145,31 @@ LW.Audio = (function () {
       rausch(3.5, { freq: 120, freqBis: 900, filter: "lowpass", vol: 0.5, delay: 0.6, attack: 0.6 });
       ton(80, 3, { typ: "sawtooth", bis: 300, vol: 0.06, delay: 1.2 });
     },
+    maschine_satellit: function () {
+      // Piep-Funksignal
+      [0, 1, 2, 3, 4, 5].forEach(function (i) { ton(i % 2 ? 1760 : 1320, 0.09, { typ: "sine", vol: 0.1, delay: 0.5 + i * 0.14 }); });
+      ton(400, 1.2, { typ: "sine", bis: 1600, vol: 0.06, delay: 1.4 });
+    },
+    maschine_mondauto: function () {
+      ton(90, 1.6, { typ: "square", bis: 160, vol: 0.05, delay: 0.5, attack: 0.2 });
+      [0, 0.3].forEach(function (d) { ton(660, 0.15, { typ: "triangle", vol: 0.14, delay: 1.9 + d }); });
+    },
+    maschine_ufo: function () {
+      ton(300, 2.5, { typ: "sine", bis: 1200, vol: 0.1, delay: 0.5, attack: 0.3 });
+      ton(310, 2.5, { typ: "sine", bis: 1250, vol: 0.08, delay: 0.5, attack: 0.3 });
+      [880, 988, 784, 392, 587].forEach(function (f, i) { ton(f, 0.3, { typ: "triangle", vol: 0.1, delay: 0.6 + i * 0.3 }); });
+    },
+    maschine_uboot: function () {
+      [0, 0.9].forEach(function (d) { ton(1200, 0.5, { typ: "sine", vol: 0.12, delay: 0.5 + d }); });
+      for (var i = 0; i < 8; i++) ton(300 + Math.random() * 500, 0.12, { typ: "sine", bis: 900, vol: 0.08, delay: 0.6 + i * 0.18 });
+    },
+    maschine_krabbe: function () {
+      for (var i = 0; i < 8; i++) rausch(0.05, { freq: 3000, q: 3, vol: 0.25, delay: 0.5 + i * 0.16 });
+    },
+    maschine_schatztruhe: function () {
+      ton(160, 0.4, { typ: "sawtooth", bis: 120, vol: 0.06, delay: 0.4 });
+      [1568, 2093, 2637, 3136, 2637, 3136].forEach(function (f, i) { ton(f, 0.4, { typ: "sine", vol: 0.08, delay: 0.9 + i * 0.1 }); });
+    },
     finale: function () {
       [523, 659, 784, 659, 784, 1047, 1319, 1568].forEach(function (f, i) {
         ton(f, 0.35, { typ: "triangle", vol: 0.15, delay: i * 0.16 });

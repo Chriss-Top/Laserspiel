@@ -1,44 +1,12 @@
-/*
- * Laser-Werkstatt – Level-Daten
- * ==============================
- * Jedes Level ist ein einfaches Datenobjekt. Ein späterer Level-Editor muss
- * nur dieses Format lesen und schreiben (LW.LEVELS ist ein reines Array aus
- * JSON-kompatiblen Objekten).
- *
- * Spielfeld: 1280 x 720, der Boden liegt bei y = 600. Winkel in Grad,
- * 0 = nach rechts, 90 = nach unten (Bildschirmkoordinaten).
- * Ein Spiegel mit Winkel w lenkt einen Strahl aus Richtung a nach (2w - a).
- *
- * laser      { x, y, winkel, farbe }          Laserkanone (Mittelpunkt)
- * objekte    Liste bedienbarer Dinge:
- *   spiegel  { id, typ:"spiegel", x, y, winkel, laenge? }        Alex
- *   kiste    { id, typ:"kiste", positionen:[{x,y},...], start, groesse?, haelt? }   Moritz
- *            Pfeil hoch = nächste Position, Pfeil runter = vorige.
- *            haelt: id einer Kugel, die losrollt, sobald die Kiste bewegt wird.
- *   farbrad  { id, typ:"farbrad", x, y, farbe, radius? }          Leonard
- * tore       [{ x, y1, y2, farbe }]       Farbglas: lässt nur gleichfarbiges Licht durch
- * sensoren   [{ id, x, y, farbe? }]       zusätzliche Wandsensoren (alle müssen leuchten)
- * waende     [{ x, y, breite, hoehe }]    feste Hindernisse (blocken Laser + Physik)
- * deko       [{ typ:"regal", x, y, breite }]   nur Aussehen
- * seile      [{ id, x, y1, y2, farbe, haelt }] brennt nur bei gleicher Laserfarbe
- * physik     { kugeln:[{id,x,y,r}], rampen:[{x1,y1,x2,y2,dicke}],
- *              dominos:[{x, breite?, hoehe?}], knopf:{x, breite?} }
- * maschine   { typ, x, sensor?, sensorFarbe? }
- *            typ: "konfettikanone" | "kran" | "roboter" | "bagger" | "lok" | "rakete"
- *            Steht immer auf dem Boden. Der eingebaute Sensor (id "maschine") sitzt fest
- *            an der Maschine; sensor:false schaltet ihn ab, sensorFarbe verlangt eine Farbe.
- *            Die Maschine wacht auf, wenn ALLE Sensoren leuchten und (falls vorhanden)
- *            der Knopf gedrückt ist.
- * loesung    Schritte in Hinweis-Reihenfolge:
- *            { id, winkel } | { id, position } | { id, farbe }
- *            und "Meilensteine", die eine Gruppe abschließen:
- *            { seil:id } | { sensor:id } | { knopf:true }
- *            Ist ein Meilenstein erreicht, gelten die Schritte davor als erledigt –
- *            so kann dasselbe Objekt später noch einmal anders gebraucht werden.
- */
-window.LW = window.LW || {};
-
-LW.LEVELS = [
+/* Welt 1: Werkstatt – Format siehe js/welten.js */
+LW.WELTEN.push({
+  id: "werkstatt",
+  thema: "werkstatt",
+  farbe: "#ffd166",
+  vorschau: "konfettikanone",
+  schwerkraft: 1,
+  wasser: false,
+  levels: [
   // ------------------------------------------------ 1 · Alex: ein Spiegel
   {
     laser: { x: 90, y: 200, winkel: 0, farbe: "rot" },
@@ -277,4 +245,5 @@ LW.LEVELS = [
       { sensor: "maschine" }
     ]
   }
-];
+]
+});
