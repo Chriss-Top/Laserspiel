@@ -1,0 +1,17 @@
+Eigene Figuren-Bilder
+=====================
+
+Lege hier PNG-Dateien mit diesen Namen ab:
+
+  alex.png
+  moritz.png
+  leonard.png
+
+Tipps:
+- Hochformat, die Füße der Figur am unteren Bildrand.
+- Durchsichtiger Hintergrund sieht am besten aus.
+- Die Figur sollte nach RECHTS schauen (sie wird beim Laufen nach links gespiegelt).
+- Die Größe ist egal, das Spiel skaliert das Bild auf Figurenhöhe.
+
+Fehlt eine Datei, zeichnet das Spiel automatisch die eingebaute Figur.
+Andere Dateinamen kann man in js/config.js unter "bild" eintragen.

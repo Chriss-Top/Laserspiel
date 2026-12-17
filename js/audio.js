@@ -1,0 +1,153 @@
+/* Laser-Werkstatt – alle Geräusche werden live per Web Audio erzeugt. */
+window.LW = window.LW || {};
+
+LW.Audio = (function () {
+  var ctx = null, master = null, rauschen = null;
+  var stumm = false;
+  try { stumm = localStorage.getItem("lw-stumm") === "1"; } catch (e) { /* file:// ohne Storage */ }
+  var letzte = {};
+
+  function init() {
+    if (!ctx) {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      ctx = new AC();
+      master = ctx.createGain();
+      master.gain.value = stumm ? 0 : 0.55;
+      var komp = ctx.createDynamicsCompressor();
+      master.connect(komp);
+      komp.connect(ctx.destination);
+      var len = ctx.sampleRate;
+      rauschen = ctx.createBuffer(1, len, ctx.sampleRate);
+      var d = rauschen.getChannelData(0);
+      for (var i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    }
+    if (ctx.state === "suspended") ctx.resume();
+    return ctx;
+  }
+
+  function ton(f, dauer, o) {
+    o = o || {};
+    if (!ctx) return;
+    var t0 = ctx.currentTime + (o.delay || 0);
+    var osc = ctx.createOscillator();
+    var g = ctx.createGain();
+    osc.type = o.typ || "sine";
+    osc.frequency.setValueAtTime(f, t0);
+    if (o.bis) osc.frequency.exponentialRampToValueAtTime(o.bis, t0 + dauer);
+    var vol = o.vol == null ? 0.25 : o.vol;
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(vol, t0 + (o.attack || 0.008));
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dauer);
+    osc.connect(g);
+    g.connect(master);
+    osc.start(t0);
+    osc.stop(t0 + dauer + 0.05);
+  }
+
+  function rausch(dauer, o) {
+    o = o || {};
+    if (!ctx) return;
+    var t0 = ctx.currentTime + (o.delay || 0);
+    var src = ctx.createBufferSource();
+    src.buffer = rauschen;
+    var fil = ctx.createBiquadFilter();
+    fil.type = o.filter || "bandpass";
+    fil.frequency.setValueAtTime(o.freq || 1500, t0);
+    if (o.freqBis) fil.frequency.exponentialRampToValueAtTime(o.freqBis, t0 + dauer);
+    fil.Q.value = o.q || 1;
+    var g = ctx.createGain();
+    var vol = o.vol == null ? 0.25 : o.vol;
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(vol, t0 + (o.attack || 0.005));
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dauer);
+    src.connect(fil); fil.connect(g); g.connect(master);
+    src.start(t0, Math.random() * 0.5);
+    src.stop(t0 + dauer + 0.05);
+  }
+
+  var sounds = {
+    auswahl: function () { ton(620, 0.09, { typ: "triangle", bis: 930, vol: 0.18 }); },
+    drehen: function () {
+      rausch(0.04, { freq: 4000, vol: 0.12, filter: "highpass" });
+      ton(320, 0.08, { typ: "square", bis: 460, vol: 0.05 });
+    },
+    kiste: function () {
+      ton(150, 0.28, { typ: "sawtooth", bis: 300, vol: 0.09 });
+      ton(90, 0.25, { typ: "sine", bis: 60, vol: 0.3, delay: 0.22 });
+      rausch(0.12, { freq: 300, vol: 0.25, delay: 0.22, filter: "lowpass" });
+    },
+    bums: function () { ton(110, 0.15, { typ: "sine", bis: 70, vol: 0.25 }); },
+    farbe: function () {
+      [880, 1175, 1480, 1760].forEach(function (f, i) { ton(f, 0.18, { typ: "sine", vol: 0.1, delay: i * 0.05 }); });
+    },
+    nein: function () {
+      ton(300, 0.12, { typ: "triangle", bis: 240, vol: 0.12 });
+      ton(240, 0.16, { typ: "triangle", bis: 190, vol: 0.12, delay: 0.12 });
+    },
+    brennen: function () { rausch(0.35, { freq: 3500, q: 0.7, vol: 0.12 }); },
+    reissen: function () {
+      rausch(0.1, { freq: 5000, vol: 0.4, filter: "highpass" });
+      ton(700, 0.25, { typ: "triangle", bis: 120, vol: 0.2 });
+    },
+    klack: function () {
+      rausch(0.03, { freq: 2200, q: 4, vol: 0.35 });
+      ton(1200 + Math.random() * 400, 0.03, { typ: "square", vol: 0.05 });
+    },
+    rollen: function () { rausch(0.6, { freq: 200, freqBis: 400, filter: "lowpass", vol: 0.25 }); },
+    knopf: function () {
+      ton(200, 0.25, { typ: "square", bis: 700, vol: 0.12 });
+      ton(700, 0.3, { typ: "sine", bis: 350, vol: 0.15, delay: 0.2 });
+    },
+    sensor: function () { ton(500, 0.3, { typ: "sine", bis: 1000, vol: 0.12 }); },
+    aufwachen: function () {
+      ton(180, 0.7, { typ: "sawtooth", bis: 720, vol: 0.08 });
+      for (var i = 0; i < 26; i++) {
+        rausch(0.035, { freq: 700 + (i % 3) * 300, q: 3, vol: 0.25, delay: 0.3 + i * 0.055 });
+      }
+      ton(523, 0.2, { typ: "square", vol: 0.08, delay: 1.0 });
+      ton(659, 0.35, { typ: "square", vol: 0.08, delay: 1.15 });
+    },
+    konfetti: function () {
+      rausch(0.2, { freq: 900, freqBis: 200, filter: "lowpass", vol: 0.5 });
+      for (var i = 0; i < 6; i++) rausch(0.03, { freq: 3000 + Math.random() * 3000, q: 2, vol: 0.12, delay: 0.1 + Math.random() * 0.5 });
+    },
+    jubel: function () {
+      [523, 659, 784, 1047, 784, 1047].forEach(function (f, i) {
+        ton(f, i === 5 ? 0.6 : 0.16, { typ: "triangle", vol: 0.16, delay: 0.3 + i * 0.13 });
+      });
+    },
+    hinweis: function () {
+      ton(1320, 0.4, { typ: "sine", vol: 0.12 });
+      ton(1760, 0.5, { typ: "sine", vol: 0.1, delay: 0.15 });
+    },
+    start: function () {
+      ton(300, 0.4, { typ: "triangle", bis: 900, vol: 0.15 });
+      ton(600, 0.4, { typ: "triangle", bis: 1800, vol: 0.08, delay: 0.1 });
+    },
+    finale: function () {
+      [523, 659, 784, 659, 784, 1047, 1319, 1568].forEach(function (f, i) {
+        ton(f, 0.35, { typ: "triangle", vol: 0.15, delay: i * 0.16 });
+        ton(f / 2, 0.35, { typ: "sine", vol: 0.1, delay: i * 0.16 });
+      });
+    }
+  };
+
+  return {
+    init: init,
+    spiele: function (name, minAbstand) {
+      if (!ctx || stumm || !sounds[name]) return;
+      var jetzt = ctx.currentTime;
+      if (minAbstand && letzte[name] && jetzt - letzte[name] < minAbstand) return;
+      letzte[name] = jetzt;
+      try { sounds[name](); } catch (e) { /* nie das Spiel stören */ }
+    },
+    istStumm: function () { return stumm; },
+    umschalten: function () {
+      stumm = !stumm;
+      try { localStorage.setItem("lw-stumm", stumm ? "1" : "0"); } catch (e) { /* egal */ }
+      if (master) master.gain.value = stumm ? 0 : 0.55;
+      return stumm;
+    }
+  };
+})();
