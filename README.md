@@ -5,6 +5,8 @@ Ein Laserstrahl muss den Sensor einer schlafenden Maschine treffen. Dann wacht s
 
 **Starten:** `index.html` doppelklicken. Kein Server, keine Installation, kein Build-Schritt.
 
+**Online spielen:** https://chriss-top.github.io/laserspiel/ (über GitHub Pages, siehe unten).
+
 ## Steuerung
 
 | Taste | Wirkung |
@@ -65,3 +67,9 @@ node tests/pfeiltasten-test.js
 ```
 
 Braucht Node und Playwright mit Chromium. Der Test spielt alle drei Level ausschließlich mit Pfeiltasten durch (Start/Weiter mit Leertaste/Enter), prüft, dass die Seite nicht scrollt, dass der Hinweis nach 20 Sekunden erscheint und dass sich Level 3 selbst löst, wenn die Physik hängen bleibt.
+
+## Online über GitHub Pages
+
+Einmalig einschalten: im Repository auf **Settings → Pages**, bei *Build and deployment* als Quelle **Deploy from a branch** wählen, dann den Branch mit dem Spiel und den Ordner **/ (root)** auswählen und speichern.
+Nach ein bis zwei Minuten läuft das Spiel unter https://chriss-top.github.io/laserspiel/.
+Die leere Datei `.nojekyll` sorgt dafür, dass GitHub die Dateien unverändert ausliefert.
