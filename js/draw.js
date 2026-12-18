@@ -1945,6 +1945,28 @@ LW.Zeichnen = (function () {
     c.restore();
   }
 
+  // Vollbild-Knopf: vier Ecken nach außen (an) bzw. nach innen (aus)
+  function vollbildKnopf(c, x, y, aktiv) {
+    c.save();
+    c.translate(x, y);
+    c.fillStyle = "rgba(20,24,40,0.8)";
+    kreis(c, 0, 0, 28); c.fill();
+    c.strokeStyle = "rgba(255,255,255,0.4)"; c.lineWidth = 2; c.stroke();
+    c.strokeStyle = "#ffffff"; c.lineWidth = 3.5; c.lineCap = "round"; c.lineJoin = "round";
+    var a = 13, b = 6;
+    [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(function (e) {
+      var ex = e[0] * a, ey = e[1] * a;
+      c.beginPath();
+      if (!aktiv) { c.moveTo(ex, ey - e[1] * b); c.lineTo(ex, ey); c.lineTo(ex - e[0] * b, ey); }
+      else {
+        var ix = e[0] * (a - b), iy = e[1] * (a - b);
+        c.moveTo(ix + e[0] * b, iy); c.lineTo(ix, iy); c.lineTo(ix, iy + e[1] * b);
+      }
+      c.stroke();
+    });
+    c.restore();
+  }
+
   // Fortschritt oben rechts neben dem Lautsprecher
   function levelPunkte(c, anzahl, aktuell, t) {
     var abst = 30, y = 40;
@@ -1993,6 +2015,6 @@ LW.Zeichnen = (function () {
     spiegel: spiegel, kiste: kiste, farbrad: farbrad, laserKanone: laserKanone, regal: regal, seil: seil,
     physik: physik, strahl: strahl, figur: figur,
     auswahlRing: auswahlRing, hand: hand, taste: taste, playKnopf: playKnopf,
-    lautsprecher: lautsprecher, levelPunkte: levelPunkte, pokal: pokal
+    lautsprecher: lautsprecher, vollbildKnopf: vollbildKnopf, levelPunkte: levelPunkte, pokal: pokal
   };
 })();

@@ -16,6 +16,7 @@ Ein Laserstrahl muss den Sensor einer schlafenden Maschine treffen. Dann wacht s
 | Leertaste / Enter | Welt starten und nächstes Level |
 | Esc | zurück zur Weltauswahl (auch per Haus-Knopf oben links) |
 | M | Ton an/aus (auch per Lautsprecher-Knopf oben rechts) |
+| F | Vollbild an/aus (auch per Knopf oben links in der Weltauswahl) |
 
 Maus und Touch: Antippen wählt ein Objekt aus und bedient es gleichzeitig. In der Weltauswahl startet Antippen einer Karte die Welt, auf dem Jubelbildschirm reicht Tippen irgendwo.
 
@@ -119,6 +120,7 @@ Eine neue Welt ist eine weitere Datei mit `LW.WELTEN.push({...})` plus eine `<sc
 | `js/physics.js` | Matter.js-Anbindung (Kugel, Rampe, Dominos, Knopf, Kisten) |
 | `js/draw.js` | Grafik: drei Hintergründe, Figuren, Maschinen mit Gesichtern (Werkstatt: Konfettikanone, Kran, Roboter, Bagger, Lok, Rakete · Weltraum: Satellit, Mondauto, Ufo · Unterwasser: U-Boot, Krabbe, Schatztruhe) |
 | `js/audio.js` | Geräusche |
+| `manifest.webmanifest` | Web-App: Name, Symbol, Vollbild, Querformat |
 
 ## Test
 
@@ -127,6 +129,13 @@ node tests/pfeiltasten-test.js
 ```
 
 Braucht Node und Playwright mit Chromium. Der Test wählt die Welten mit den Pfeiltasten und spielt alle 30 Level ausschließlich mit Pfeiltasten durch (Start/Weiter mit Leertaste/Enter), prüft, dass die Seite nicht scrollt, dass der Hinweis nach 20 Sekunden erscheint und dass sich ein Level selbst löst, wenn die Physik hängen bleibt. Er zeigt auch, welche Figur in welcher Reihenfolge dran war. Nur eine Welt testen: `WELT=2 node tests/pfeiltasten-test.js`.
+
+## Vollbild und Tablets
+
+- Auf Touch-Geräten schaltet das erste Antippen das Spiel ins Vollbild (ohne Browserleiste) und hält das Querformat fest. Wurde das Vollbild verlassen, schaltet das nächste Antippen es wieder ein.
+- In der Weltauswahl gibt es oben links einen Vollbild-Knopf (auch für Maus und Tastatur, Taste F).
+- Erlaubt ein Browser kein Vollbild (z. B. ein eingeschränkter Kinder-Browser), läuft das Spiel einfach mit Browserleiste weiter.
+- Online kann man das Spiel über das Browser-Menü „Zum Startbildschirm hinzufügen“ wie eine App ablegen. Es startet dann im Vollbild mit eigenem Symbol (`manifest.webmanifest`, Symbole in `assets/icons/`). Bei Fire-Tablets geht das im Erwachsenenprofil mit Silk oder Chrome; im Amazon-Kids-Profil gibt es diese Funktion meist nicht.
 
 ## Online über GitHub Pages
 

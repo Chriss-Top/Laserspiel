@@ -853,6 +853,7 @@
     zeichneFiguren();
     zeichnePartikel();
     Z.lautsprecher(ctx, W - 45, 42, A.istStumm());
+    if (Vollbild.moeglich()) Z.vollbildKnopf(ctx, VOLLBILD_KNOPF.x, VOLLBILD_KNOPF.y, Vollbild.aktiv());
   }
 
   function zeichneFinale() {
@@ -896,6 +897,42 @@
     if (S.modus === "gewonnen" && S.zeigeWeiter) Z.playKnopf(ctx, W / 2, 330, 64, S.t);
   }
 
+  // ------------------------------------------------------------------ Vollbild
+  // Browser erlauben Vollbild nur nach einer Berührung oder einem Klick.
+  // Auf Touch-Geräten schaltet jedes Antippen wieder ins Vollbild, falls es verlassen wurde.
+  // Lehnt der Browser ab (z. B. ein eingeschränkter Kinder-Browser), läuft das Spiel normal weiter.
+  var Vollbild = {
+    moeglich: function () {
+      var d = document.documentElement;
+      return !!(d.requestFullscreen || d.webkitRequestFullscreen) && document.fullscreenEnabled !== false;
+    },
+    aktiv: function () { return !!(document.fullscreenElement || document.webkitFullscreenElement); },
+    an: function () {
+      if (!Vollbild.moeglich() || Vollbild.aktiv()) return;
+      var d = document.documentElement;
+      try {
+        var p = d.requestFullscreen ? d.requestFullscreen({ navigationUI: "hide" }) : d.webkitRequestFullscreen();
+        if (p && p.then) p.then(Vollbild.quer, function () {});
+        else Vollbild.quer();
+      } catch (e) { /* abgelehnt: egal */ }
+    },
+    aus: function () {
+      try {
+        var p = document.exitFullscreen ? document.exitFullscreen() : document.webkitExitFullscreen();
+        if (p && p.catch) p.catch(function () {});
+      } catch (e) { /* egal */ }
+    },
+    umschalten: function () { if (Vollbild.aktiv()) Vollbild.aus(); else Vollbild.an(); },
+    quer: function () {
+      try {
+        if (screen.orientation && screen.orientation.lock) screen.orientation.lock("landscape").catch(function () {});
+      } catch (e) { /* egal */ }
+    }
+  };
+  LW.vollbild = Vollbild;
+  // Knopf oben links in der Weltauswahl
+  var VOLLBILD_KNOPF = { x: 45, y: 42, r: 30 };
+
   // ------------------------------------------------------------------ Eingabe
   var TASTEN = { ArrowLeft: 1, ArrowRight: 1, ArrowUp: 1, ArrowDown: 1, " ": 1, Spacebar: 1, Enter: 1 };
   function taste(e) {
@@ -904,6 +941,7 @@
     if (e.repeat && (e.key === " " || e.key === "Enter")) return;
     var k = e.key;
     if (k === "m" || k === "M") { A.umschalten(); return; }
+    if (k === "f" || k === "F") { Vollbild.umschalten(); return; }
     if (k === "Escape" && S.modus !== "welten") { zurWeltwahl(S.weltIndex); return; }
     if (S.modus === "welten") {
       var n = LW.WELTEN.length;
@@ -933,6 +971,10 @@
     var x = (e.clientX - r.left) / r.width * W;
     var y = (e.clientY - r.top) / r.height * H;
     if (Math.hypot(x - (W - 45), y - 42) < 34) { A.umschalten(); return; }
+    if (S.modus === "welten" && Vollbild.moeglich() && Math.hypot(x - VOLLBILD_KNOPF.x, y - VOLLBILD_KNOPF.y) < VOLLBILD_KNOPF.r + 6) {
+      Vollbild.umschalten(); return;
+    }
+    if (e.pointerType === "touch" || e.pointerType === "pen") Vollbild.an();
     if (S.modus === "welten") {
       for (var i = 0; i < LW.WELTEN.length; i++) {
         if (Math.abs(x - karteX(i)) < KARTE.b / 2 && y > KARTE.y - 10 && y < KARTE.y + KARTE.h + 50) {
@@ -975,6 +1017,14 @@
     zurWeltwahl();
     groesse();
     window.addEventListener("resize", groesse);
+    document.addEventListener("fullscreenchange", groesse);
+    document.addEventListener("webkitfullscreenchange", groesse);
+    // Web-App-Manifest nur online laden (über file:// blockiert der Browser es mit einer Fehlermeldung)
+    if (/^https?:$/.test(location.protocol)) {
+      var link = document.createElement("link");
+      link.rel = "manifest"; link.href = "manifest.webmanifest";
+      document.head.appendChild(link);
+    }
     window.addEventListener("keydown", taste, { passive: false });
     canvas.addEventListener("pointerdown", zeiger, { passive: false });
     canvas.addEventListener("contextmenu", function (e) { e.preventDefault(); });
