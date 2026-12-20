@@ -1,6 +1,6 @@
 # Laser-Werkstatt
 
-Ein Browserspiel für Kinder ab etwa 5 Jahren – ganz ohne Text (nur die Namen des Teams stehen unter den Figuren).
+Ein Browserspiel für Kinder ab etwa 5 Jahren – ganz ohne Text (nur die Namen der vier Figuren stehen darunter).
 Ein Laserstrahl muss den Sensor einer schlafenden Maschine treffen. Dann wacht sie auf, rattert los, es gibt Konfetti und das Team jubelt.
 
 **Starten:** `index.html` doppelklicken. Kein Server, keine Installation, kein Build-Schritt.
@@ -12,7 +12,7 @@ Ein Laserstrahl muss den Sensor einer schlafenden Maschine treffen. Dann wacht s
 | Taste | Wirkung |
 |---|---|
 | ← / → | Welt auswählen · im Level: Objekt auswählen (leuchtender Ring) |
-| ↑ / ↓ | Spiegel drehen, Kiste heben/senken, Laserfarbe wechseln |
+| ↑ / ↓ | Spiegel drehen, Kiste heben/senken, Laserfarbe wechseln, größeren/kleineren Stein werfen |
 | Leertaste / Enter | Welt starten und nächstes Level |
 | Esc | zurück zur Weltauswahl (auch per Haus-Knopf oben links) |
 | M | Ton an/aus (auch per Lautsprecher-Knopf oben rechts) |
@@ -25,14 +25,15 @@ Maus und Touch: Antippen wählt ein Objekt aus und bedient es gleichzeitig. In d
 - **Alex** dreht Spiegel
 - **Moritz** ist superstark und hebt oder schiebt Kisten
 - **Leonard** färbt den Laserstrahl
+- **Papa** schleudert Steine in den Steinhalter im Laser: je größer der Stein, desto dicker der Strahl
 
 Die passende Figur läuft zum ausgewählten Objekt, die anderen feuern an.
-Namen, Farben und Superkräfte stehen in [`js/config.js`](js/config.js) (`kraft: "spiegel" | "kiste" | "farbrad"`).
-Eigene Zeichnungen: PNG nach `assets/figuren/alex.png`, `moritz.png`, `leonard.png` legen – siehe [`assets/figuren/LIESMICH.txt`](assets/figuren/LIESMICH.txt).
+Namen, Farben und Superkräfte stehen in [`js/config.js`](js/config.js) (`kraft: "spiegel" | "kiste" | "farbrad" | "stein"`).
+Eigene Zeichnungen: PNG nach `assets/figuren/alex.png`, `moritz.png`, `leonard.png`, `papa.png` legen – siehe [`assets/figuren/LIESMICH.txt`](assets/figuren/LIESMICH.txt).
 
 ## Welten und Level
 
-Drei Welten mit je zehn Leveln, die immer kniffliger werden. Beim Start erscheint die Weltauswahl:
+Drei Welten mit je zehn Leveln, die immer kniffliger werden. Papa hilft in jeder Welt ab Level 5 mit (Level 5, 8 und 10). Beim Start erscheint die Weltauswahl:
 jede Welt ist eine Karte mit ihrer Maschine, darunter ein Stern pro geschafftem Level (wird im Browser gespeichert).
 Nach dem letzten Level einer Welt geht es mit der nächsten weiter.
 
@@ -45,12 +46,12 @@ Dunkle Werkstatt mit Holzboden.
 | 2 | Moritz, Alex | Kiste aus dem Strahl heben, zwei Spiegel | Kran |
 | 3 | Leonard, Alex | Strahl grün färben (grünes Farbtor, grüner Sensor), Spiegel schräg | Roboter |
 | 4 | Leonard, Alex | blau färben, Seil durchbrennen, Kugel → Rampe → Dominos → Knopf | Bagger |
-| 5 | alle drei | Kiste heben, zwei schräge Spiegel, blaues Farbtor | Lok |
+| 5 | **alle vier** | Papa kommt dazu: dicker Strahl sprengt den Felsen; Kiste heben, zwei schräge Spiegel, blaues Farbtor | Lok |
 | 6 | alle drei | Moritz hebt die Kiste, die die Kugel festhält → Dominos → Knopf; Strahl gelb und um eine Wand herum | Konfettikanone |
 | 7 | Leonard, Alex | erst rot: Seil durchbrennen; dann umbauen und grün zum Kran-Sensor | Kran |
-| 8 | alle drei | zwei Farbräder, rotes und blaues Tor, Kiste aus dem Weg | Lok |
+| 8 | alle vier | zwei Farbräder, rotes und blaues Tor, Kiste aus dem Weg; die Lok will den dicksten Strahl | Lok |
 | 9 | alle drei | Kugel freilassen, roter und blauer Wandsensor nacheinander | Bagger |
-| 10 | alle drei | alles zusammen: Kiste, drei Spiegel, blaues Seil, Kettenreaktion, dann rot durchs Tor | Rakete |
+| 10 | alle vier | alles zusammen: Kiste, drei Spiegel, blaues Seil, Kettenreaktion, dann rot und dick durchs Tor und den Felsen | Rakete |
 
 ### 2 · Weltraum
 Sternenhimmel, Ringplanet, Mondboden mit Kratern, Sternschnuppen. Die Figuren tragen Raumhelme, die Schwerkraft ist geringer.
@@ -62,12 +63,12 @@ Neu: **Portale** – der Strahl taucht in ein wirbelndes Portal ein und kommt am
 | 2 | Moritz, Alex | Metallkiste heben, Strahl durchs Portal | Mondauto |
 | 3 | Leonard, Alex | gelbes Tor, gelber Sensor | Satellit |
 | 4 | Leonard, Alex | Seil durchs Portal durchbrennen, Mond-Dominos | Mondauto |
-| 5 | alle drei | Portal springt über die Wand | Satellit |
+| 5 | alle vier | Portal springt über die Wand, dicker Strahl sprengt den Mondfelsen | Satellit |
 | 6 | alle drei | Moritz lässt die Kugel los, blaues Tor von oben (liegt waagerecht) | Mondauto |
 | 7 | alle drei | zwei Portalpaare: erst gelb ans Seil, dann grün zum Satelliten | Satellit |
-| 8 | alle drei | zwei Farbräder, zwei Tore, Portal über die Wand | Ufo |
+| 8 | alle vier | zwei Farbräder, zwei Tore, Portal über die Wand; das Ufo will den dicksten Strahl | Ufo |
 | 9 | alle drei | Kugel los, roter Wandsensor, dann blau zum Mondauto | Mondauto |
-| 10 | alle drei | Finale mit allem – das Ufo fliegt davon | Ufo |
+| 10 | alle vier | Finale mit allem, auch einem Felsen – das Ufo fliegt davon | Ufo |
 
 ### 3 · Unterwasser
 Blaues Meer mit Lichtstrahlen, Sandboden mit Muscheln, Fische und aufsteigende Blasen. Die Figuren tragen Taucherhelme, Kugeln und Dominos bewegen sich im Wasser langsamer.
@@ -79,12 +80,12 @@ Neu: **Kristalle** – Alex dreht sie wie Spiegel, aber ein Teil des Strahls geh
 | 2 | Moritz, Alex | Steinblock und zwei Spiegel | U-Boot |
 | 3 | Leonard, Alex | der Kristall teilt den Strahl | Schatztruhe |
 | 4 | Leonard, Alex | alles spiegelverkehrt (Laser kommt von rechts), Seil und Dominos | Krabbe |
-| 5 | alle drei | erst gelb an die Wand, dann blau zum U-Boot | U-Boot |
+| 5 | alle vier | erst gelb an die Wand, dann blau und dick durch den Felsen zum U-Boot | U-Boot |
 | 6 | alle drei | Moritz lässt die Kugel los, Kristall für zwei grüne Sensoren | Krabbe |
 | 7 | alle drei | erst gelb ans Seil, dann grün durch den Kristall zur Truhe | Schatztruhe |
-| 8 | alle drei | zwei Farbräder, zwei Tore, Kristall und Steinblock | U-Boot |
+| 8 | alle vier | zwei Farbräder, zwei Tore, Kristall und Steinblock; das U-Boot will den dicksten Strahl | U-Boot |
 | 9 | alle drei | Kugel los, roter Sensor oben, blaue Krabbe | Krabbe |
-| 10 | alle drei | Finale mit allem – die Schatztruhe springt auf | Schatztruhe |
+| 10 | alle vier | Finale mit allem, auch einem Felsen – die Schatztruhe springt auf | Schatztruhe |
 
 Spielelemente:
 - **Farben mit Symbolen:** rot = Herz, gelb = Stern, grün = Blatt, blau = Tropfen. Die Symbole wandern auch im Laserstrahl mit.
@@ -94,6 +95,9 @@ Spielelemente:
 - **Wandsensoren:** leuchten nach dem Treffen dauerhaft; die Maschine wacht erst auf, wenn alle leuchten (und der Knopf gedrückt ist, falls es einen gibt).
 - **Kiste, die eine Kugel hält:** hebt Moritz sie an, rollt die Kugel los. (Im Weltraum eine Metallkiste, unter Wasser ein Steinblock.)
 - **Portal** (Weltraum) und **Kristall** (Unterwasser), siehe oben.
+- **Steinhalter** (Papa): ein Ring im Strahl. Papa wirft einen kleinen, mittleren oder großen Stein hinein, der Laser dahinter wird entsprechend dicker. Pfeil runter wirft einen kleineren Stein, ganz unten ist der Halter leer.
+- **Steinsymbol** an Sensoren, Seilen und Felsen: Hier muss der Strahl mindestens so dick sein (Stein in der passenden Größe, dazu ein bis drei Punkte). Ist er zu dünn, prallen Funken ab.
+- **Felsbrocken:** hält den Strahl auf. Ein dicker Strahl macht ihn glühend heiß, bis er zerspringt.
 
 Die Level sind reine Daten: eine Datei pro Welt in [`js/welten/`](js/welten/), das Format steht in [`js/welten.js`](js/welten.js).
 Eine neue Welt ist eine weitere Datei mit `LW.WELTEN.push({...})` plus eine `<script>`-Zeile in `index.html` – so kann später ein Level-Editor dazukommen.

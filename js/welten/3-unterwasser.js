@@ -79,17 +79,19 @@ LW.WELTEN.push({
       ]
     },
 
-    // ------------------------------------------------ 5 · Alle drei: erst gelb an die Wand, dann blau zum U-Boot
+    // ------------------------------------------------ 5 · Alle vier: erst gelb an die Wand, dann blau und dick durch den Felsen zum U-Boot
     {
       laser: { x: 90, y: 540, winkel: 0, farbe: "weiss" },
       objekte: [
         { id: "kiste1", typ: "kiste", positionen: [{ x: 250, y: 560 }, { x: 250, y: 410 }], start: 0, groesse: 80 },
         { id: "farbrad1", typ: "farbrad", x: 400, y: 540, farbe: "rot" },
         { id: "kristall1", typ: "spiegel", halb: true, x: 560, y: 540, winkel: 90 },
-        { id: "spiegel1", typ: "spiegel", x: 560, y: 370, winkel: 45 }
+        { id: "spiegel1", typ: "spiegel", x: 560, y: 370, winkel: 45 },
+        { id: "stein1", typ: "stein", x: 645, y: 370 }
       ],
       sensoren: [{ id: "sensorGelb", x: 720, y: 540, farbe: "gelb" }],
       tore: [{ x: 700, y1: 320, y2: 420, farbe: "blau" }],
+      felsen: [{ id: "fels1", x: 810, y: 370, staerke: 2 }],
       deko: [{ typ: "regal", x: 250, y: 450, breite: 130 }],
       maschine: { typ: "uboot", x: 900 },
       loesung: [
@@ -99,6 +101,8 @@ LW.WELTEN.push({
         { id: "kristall1", winkel: 135 },
         { id: "spiegel1", winkel: 135 },
         { id: "farbrad1", farbe: "blau" },
+        { id: "stein1", groesse: 2 },
+        { fels: "fels1" },
         { sensor: "maschine" }
       ]
     },
@@ -162,7 +166,7 @@ LW.WELTEN.push({
       ]
     },
 
-    // ------------------------------------------------ 8 · Zwei Farbräder, zwei Tore, Kristall und Steinblock
+    // ------------------------------------------------ 8 · Zwei Farbräder, zwei Tore, Kristall und Steinblock – das U-Boot will einen ganz dicken Strahl
     {
       laser: { x: 70, y: 150, winkel: 0, farbe: "weiss" },
       objekte: [
@@ -170,7 +174,8 @@ LW.WELTEN.push({
         { id: "kristall1", typ: "spiegel", halb: true, x: 450, y: 150, winkel: 135 },
         { id: "spiegel1", typ: "spiegel", x: 450, y: 370, winkel: 135 },
         { id: "farbrad2", typ: "farbrad", x: 590, y: 370, farbe: "gruen" },
-        { id: "kiste1", typ: "kiste", positionen: [{ x: 850, y: 370 }, { x: 850, y: 220 }], start: 0, groesse: 80 }
+        { id: "kiste1", typ: "kiste", positionen: [{ x: 850, y: 370 }, { x: 850, y: 220 }], start: 0, groesse: 80 },
+        { id: "stein1", typ: "stein", x: 945, y: 370 }
       ],
       sensoren: [{ id: "sensorRot", x: 1180, y: 150, farbe: "rot" }],
       tore: [
@@ -181,13 +186,14 @@ LW.WELTEN.push({
         { typ: "regal", x: 850, y: 410, breite: 120 },
         { typ: "regal", x: 850, y: 260, breite: 120 }
       ],
-      maschine: { typ: "uboot", x: 1000 },
+      maschine: { typ: "uboot", x: 1000, sensorStaerke: 3 },
       loesung: [
         { id: "farbrad1", farbe: "rot" },
         { id: "kristall1", winkel: 45 },
         { id: "spiegel1", winkel: 45 },
         { id: "farbrad2", farbe: "blau" },
-        { id: "kiste1", position: 1 }
+        { id: "kiste1", position: 1 },
+        { id: "stein1", groesse: 3 }
       ]
     },
 
@@ -231,10 +237,12 @@ LW.WELTEN.push({
         { id: "farbrad1", typ: "farbrad", x: 360, y: 540, farbe: "gelb" },
         { id: "kristall1", typ: "spiegel", halb: true, x: 500, y: 120, winkel: 45 },
         { id: "spiegelUnten", typ: "spiegel", x: 500, y: 540, winkel: 90 },
-        { id: "spiegelRechts", typ: "spiegel", x: 790, y: 410, winkel: 90 }
+        { id: "spiegelRechts", typ: "spiegel", x: 790, y: 410, winkel: 90 },
+        { id: "stein1", typ: "stein", x: 875, y: 410 }
       ],
       sensoren: [{ id: "sensorBlau", x: 500, y: 50, farbe: "blau" }],
       tore: [{ x: 950, y1: 360, y2: 460, farbe: "rot" }],
+      felsen: [{ id: "fels1", x: 1012, y: 410, r: 26, staerke: 3 }],
       deko: [{ typ: "regal", x: 220, y: 450, breite: 130 }],
       seile: [{ id: "seil1", x: 700, y1: 40, y2: 170, farbe: "blau", haelt: "kugel1" }],
       physik: {
@@ -254,6 +262,8 @@ LW.WELTEN.push({
         { id: "kristall1", winkel: 157.5 },
         { id: "spiegelRechts", winkel: 22.5 },
         { id: "farbrad1", farbe: "rot" },
+        { id: "stein1", groesse: 3 },
+        { fels: "fels1" },
         { sensor: "maschine" }
       ]
     }

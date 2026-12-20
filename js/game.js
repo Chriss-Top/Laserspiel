@@ -32,6 +32,8 @@
   function farbName(o) { return C.farbReihenfolge[o.farbIndex]; }
   function zufall(a, b) { return a + Math.random() * (b - a); }
 
+  var STEIN_MAX = 3; // Papas Steine: klein, mittel, groß
+
   function figurFuer(typ) {
     for (var i = 0; i < S.figuren.length; i++) if (kraefte(S.figuren[i].cfg).indexOf(typ) >= 0) return S.figuren[i];
     return S.figuren[0];
@@ -108,8 +110,10 @@
     S.figuren.forEach(function (f) { f.aktiv = f === aktive; });
 
     if (aktive && obj) {
-      var z = obj.x - 62;
-      if (z < 50) z = obj.x + 62;
+      // Papa wirft aus ein paar Schritten Abstand, die anderen stellen sich direkt daneben
+      var abstand = obj.typ === "stein" ? 150 : 62;
+      var z = obj.x - abstand;
+      if (z < 50) z = obj.x + abstand;
       aktive.zielX = Math.max(45, Math.min(W - 45, z));
       // die anderen machen Platz und feuern in der Nähe an
       var platz = [];
@@ -139,6 +143,7 @@
         else if (aktive) f.richtung = aktive.x >= f.x ? 1 : -1;
       }
       f.aktionT = Math.max(0, f.aktionT - dt);
+      f.wurfT = Math.max(0, (f.wurfT || 0) - dt);
       f.jubelT = Math.max(0, f.jubelT - dt);
 
       var zielArme = 0;
@@ -147,7 +152,7 @@
       else if (f.aktiv && f.aktionT > 0) zielArme = 0.55;
       else if (!f.aktiv && f.jubelT > 0) zielArme = 0.6 + 0.4 * Math.sin(S.t * 9 + f.phase);
       f.armeHoch += (zielArme - f.armeHoch) * Math.min(1, dt * 10);
-      f.zeigen = f.aktiv && f.aktionT > 0 && obj && obj.typ !== "kiste";
+      f.zeigen = f.aktiv && f.aktionT > 0 && obj && obj.typ !== "kiste" && obj.typ !== "stein";
       f.jubel = (S.modus === "gewonnen" || S.modus === "finale" || f.jubelT > 0) ? 1 : 0;
 
       // Springen
@@ -185,6 +190,11 @@
         o.farbIndex = Math.max(0, C.farbReihenfolge.indexOf(o.farbe));
         o.farbAnzeige = o.farbIndex;
       }
+      if (o.typ === "stein") {
+        // groesse: was Papa zuletzt geworfen hat; wirk: der Stein, der schon im Halter liegt
+        o.groesse = Math.max(0, Math.min(STEIN_MAX, o.groesse || 0));
+        o.wirk = o.groesse; o.wackel = 0; o.wackelT = 0; o.landT = 0;
+      }
       return o;
     });
     S.reihenfolge = S.objekte.map(function (o, idx) { return idx; }).sort(function (a, b) {
@@ -196,7 +206,7 @@
     S.maschine = { typ: L.maschine.typ, x: L.maschine.x, wach: false, wachT: 0, def: def, sensorZustand: null };
     S.sensoren = [];
     if (def.sensor && L.maschine.sensor !== false) {
-      var eigen = { id: "maschine", x: L.maschine.x + def.sensor.dx, y: BODEN + def.sensor.dy, farbe: L.maschine.sensorFarbe || null, eingebaut: true };
+      var eigen = { id: "maschine", x: L.maschine.x + def.sensor.dx, y: BODEN + def.sensor.dy, farbe: L.maschine.sensorFarbe || null, staerke: L.maschine.sensorStaerke || 0, eingebaut: true };
       S.maschine.sensorZustand = eigen;
       S.sensoren.push(eigen);
     }
@@ -204,6 +214,12 @@
     S.sensoren.forEach(function (s) { s.ladung = 0; s.an = false; s.zittern = 0; });
     S.tore = L.tore || [];
     S.portale = L.portale || [];
+    S.felsen = (L.felsen || []).map(function (f, i) {
+      f.id = f.id || "fels" + i; f.r = f.r || 28; f.staerke = f.staerke || 2;
+      f.hitze = 0; f.weg = false; f.zittern = 0;
+      return f;
+    });
+    S.wuerfe = [];
     S.seile = (L.seile || []).map(function (s) { s.brand = 0; s.durch = false; s.durchT = 0; s.zittern = 0; return s; });
     S.knopfSignal = false;
     S.knopfBeiPhysikT = null;
@@ -278,6 +294,26 @@
         huepfen(f, 160);
         for (var i = 0; i < 6; i++) S.partikel.push({ art: "stern", x: f.x + zufall(-30, 30), y: f.y - 110, vx: zufall(-60, 60), vy: zufall(-160, -60), leben: 0.8, max: 0.8, farbe: "#ffd21f", groesse: 8 });
       }
+    } else if (o.typ === "stein") {
+      var ng = o.groesse + (richtung > 0 ? 1 : -1);
+      if (kreisend) ng = (ng + STEIN_MAX + 1) % (STEIN_MAX + 1);
+      if (ng < 0 || ng > STEIN_MAX) {
+        o.wackelT = 0.4;
+        A.spiele("bums");
+      } else {
+        o.groesse = ng;
+        if (ng > 0) {
+          f.wurfT = 0.4;
+          A.spiele("wurf");
+          var hoehe = (C.figurHoehe || 112) * (f.cfg.groesse || 1);
+          S.wuerfe.push({ ziel: o, groesse: ng, t: 0, dauer: 0.55, x0: f.x + (f.richtung || 1) * 22, y0: f.y - hoehe * 0.95 });
+        } else {
+          // Papa holt den Stein wieder heraus
+          steinRaus(o, f);
+          o.wirk = 0;
+          A.spiele("klonk");
+        }
+      }
     } else if (o.typ === "farbrad") {
       var n = C.farbReihenfolge.length;
       o.farbIndex = (o.farbIndex + (richtung > 0 ? 1 : -1) + n) % n;
@@ -288,6 +324,52 @@
         S.partikel.push({ art: "klecks", x: o.x, y: o.y, vx: Math.cos(a) * zufall(80, 220), vy: Math.sin(a) * zufall(80, 220) - 60, leben: 0.7, max: 0.7, farbe: hex, groesse: zufall(4, 8) });
       }
     }
+  }
+
+  // Der alte Stein springt aus dem Halter und kullert auf den Boden
+  function steinRaus(o, f) {
+    if (!o.wirk) return;
+    var seite = f && f.x < o.x ? -1 : 1;
+    S.partikel.push({ art: "steinchen", x: o.x, y: o.y, vx: seite * zufall(90, 160), vy: zufall(-320, -220), leben: 1.6, max: 1.6, farbe: "#8d8f9e", groesse: steinRadius(o.wirk), rot: 0, vr: seite * 8 });
+  }
+  function steinRadius(g) { return Z.steinRadius(g); }
+
+  function updateWuerfe(dt) {
+    for (var i = S.wuerfe.length - 1; i >= 0; i--) {
+      var w = S.wuerfe[i];
+      w.t += dt;
+      if (w.t < w.dauer) continue;
+      S.wuerfe.splice(i, 1);
+      var o = w.ziel;
+      var alt = o.wirk;
+      steinRaus(o, figurFuer("stein"));
+      o.wirk = w.groesse;
+      o.landT = 0.35;
+      A.spiele("klonk");
+      if (w.groesse > alt) A.spiele("dick");
+      for (var k = 0; k < 10; k++) {
+        var a = Math.random() * Math.PI * 2;
+        S.partikel.push({ art: "funke", x: o.x + Math.cos(a) * 12, y: o.y + Math.sin(a) * 12, vx: Math.cos(a) * zufall(80, 200), vy: Math.sin(a) * zufall(80, 200), leben: 0.4, max: 0.4, farbe: "#ffe8a8", groesse: 2 });
+      }
+    }
+  }
+  // Wo ist ein fliegender Stein gerade? (Bogen von Papas Hand zum Halter)
+  function wurfPos(w) {
+    var p = Math.min(1, w.t / w.dauer), o = w.ziel;
+    var kx = (w.x0 + o.x) / 2, ky = Math.min(w.y0, o.y) - 140;
+    var u = 1 - p;
+    return { x: u * u * w.x0 + 2 * u * p * kx + p * p * o.x, y: u * u * w.y0 + 2 * u * p * ky + p * p * o.y, rot: p * 9 };
+  }
+
+  function felsKaputt(f) {
+    f.weg = true;
+    A.spiele("fels");
+    for (var i = 0; i < 16; i++) {
+      var a = Math.random() * Math.PI * 2, v = zufall(120, 380);
+      S.partikel.push({ art: "brocken", x: f.x + Math.cos(a) * f.r * 0.5, y: f.y + Math.sin(a) * f.r * 0.5, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 150, leben: zufall(0.9, 1.5), max: 1.5, farbe: i % 3 ? "#7d6b5a" : "#a08a72", groesse: zufall(5, 12), rot: Math.random() * 6, vr: zufall(-12, 12) });
+    }
+    for (var k = 0; k < 10; k++) S.partikel.push({ art: "rauch", x: f.x + zufall(-20, 20), y: f.y + zufall(-20, 20), vx: zufall(-40, 40), vy: zufall(-60, -10), leben: 1, max: 1, farbe: "#b9a892", groesse: zufall(8, 14) });
+    funken(f.x, f.y, "#ffd166", 30);
   }
 
   function weiter() {
@@ -323,6 +405,8 @@
         teile.push(polygonRechteck(o.ax - s / 2, o.ay - s / 2, s, s));
       } else if (o.typ === "farbrad") {
         teile.push({ art: "farbrad", id: o.id, cx: o.x, cy: o.y, r: o.radius || 30, farbe: farbName(o) });
+      } else if (o.typ === "stein" && o.wirk > 0) {
+        teile.push({ art: "stein", id: o.id, cx: o.x, cy: o.y, r: 26, staerke: o.wirk });
       }
     });
     (L.waende || []).forEach(function (w) { teile.push(polygonRechteck(w.x, w.y, w.breite, w.hoehe)); });
@@ -330,6 +414,7 @@
     var m = S.maschine;
     if (!m.wach) m.def.block(m).forEach(function (r) { teile.push(polygonRechteck(r.x, r.y, r.b, r.h)); });
     S.sensoren.forEach(function (s) { teile.push({ art: "sensor", id: s.id, cx: s.x, cy: s.y, r: 22 }); });
+    S.felsen.forEach(function (f) { if (!f.weg) teile.push({ art: "fels", id: f.id, cx: f.x, cy: f.y, r: f.r }); });
     S.portale.forEach(function (p, i) {
       teile.push({ art: "portal", id: "portal" + i + "a", cx: p.a.x, cy: p.a.y, r: 26, ziel: p.b });
       teile.push({ art: "portal", id: "portal" + i + "b", cx: p.b.x, cy: p.b.y, r: 26, ziel: p.a });
@@ -356,19 +441,21 @@
     var L = S.level;
     var a = L.laser.winkel * Math.PI / 180;
     var start = { x: L.laser.x + Math.cos(a) * 42, y: L.laser.y + Math.sin(a) * 42 };
-    S.strahl = LW.Laser.verfolgen(start, L.laser.winkel, L.laser.farbe, teileSammeln(), { b: W, h: BODEN });
+    S.strahl = LW.Laser.verfolgen(start, L.laser.winkel, L.laser.farbe, teileSammeln(), { b: W, h: BODEN }, L.laser.staerke || 0);
     if (!dt || S.modus !== "spiel") return;
 
-    // Treffer auf ein Teil suchen; passt eine Farbe, wird dieser Treffer bevorzugt
-    function trefferAuf(art, id, farbe) {
-      var liste = S.strahl.treffer.filter(function (h) { return h.art === art && h.id === id; });
-      return liste.filter(function (h) { return !farbe || h.farbe === farbe; })[0] || liste[0] || { art: "nichts" };
+    // Passt der Strahl zum Ziel? (Farbe, falls verlangt, und dick genug)
+    function passt(ziel, h) { return (!ziel.farbe || h.farbe === ziel.farbe) && (h.staerke || 0) >= (ziel.staerke || 0); }
+    // Treffer auf ein Teil suchen; ein passender Treffer wird bevorzugt
+    function trefferAuf(art, ziel) {
+      var liste = S.strahl.treffer.filter(function (h) { return h.art === art && h.id === ziel.id; });
+      return liste.filter(function (h) { return passt(ziel, h); })[0] || liste[0] || { art: "nichts" };
     }
     // Sensoren: laden sich auf und bleiben dann an
     S.sensoren.forEach(function (s) {
-      var tr = trefferAuf("sensor", s.id, s.farbe);
+      var tr = trefferAuf("sensor", s);
       var getroffen = tr.art === "sensor" && !s.an;
-      if (getroffen && (!s.farbe || s.farbe === tr.farbe)) {
+      if (getroffen && passt(s, tr)) {
         if (s.ladung === 0) A.spiele("sensor");
         s.ladung = Math.min(1, s.ladung + dt * 2.8);
         if (s.ladung >= 1) {
@@ -390,11 +477,33 @@
     });
     // Farbtor mit falscher Farbe: Funken
     S.strahl.treffer.forEach(function (tr) { if (tr.art === "tor" && Math.random() < dt * 20) funken(tr.x, tr.y, Z.farbeHex(tr.farbe), 1); });
+    // Felsbrocken: ein dicker Strahl macht sie heiß, bis sie zerspringen
+    S.felsen.forEach(function (f) {
+      if (f.weg) return;
+      var tr = trefferAuf("fels", f);
+      if (tr.art === "fels" && passt(f, tr)) {
+        f.hitze += dt / 0.8;
+        f.zittern = Math.min(1, f.hitze);
+        A.spiele("brennen", 0.3);
+        if (Math.random() < dt * 40) funken(tr.x, tr.y, "#ffb347", 1);
+        if (f.hitze >= 1) felsKaputt(f);
+      } else if (tr.art === "fels") {
+        // zu dünn: Funken prallen ab
+        f.zittern = 0.5;
+        if (Math.random() < dt * 25) funken(tr.x, tr.y, Z.farbeHex(tr.farbe), 1);
+        if (!f.falsch) A.spiele("nein", 1.5);
+        f.falsch = true;
+      } else {
+        f.falsch = false;
+        f.hitze = Math.max(0, f.hitze - dt * 0.5);
+        f.zittern = Math.max(0, f.zittern - dt * 2);
+      }
+    });
     // Seile
     S.seile.forEach(function (s) {
-      var tr = trefferAuf("seil", s.id, s.farbe);
+      var tr = trefferAuf("seil", s);
       var getroffen = tr.art === "seil" && !s.durch;
-      if (getroffen && tr.farbe === s.farbe) {
+      if (getroffen && passt(s, tr)) {
         s.brand += dt / 0.9;
         s.brandY = tr.y;
         A.spiele("brennen", 0.3);
@@ -454,7 +563,7 @@
   // ------------------------------------------------------------------ Hinweise
   // Die Lösung ist in Gruppen geteilt; jede Gruppe endet mit einem Meilenstein
   // (Seil durch, Sensor an, Knopf gedrückt). Ist er erreicht, ist die Gruppe erledigt.
-  function istMeilenstein(s) { return !!(s.seil || s.sensor || s.knopf); }
+  function istMeilenstein(s) { return !!(s.seil || s.sensor || s.knopf || s.fels); }
   function bildeGruppen(l) {
     var gruppen = [], akt = [];
     l.forEach(function (s) { akt.push(s); if (istMeilenstein(s)) { gruppen.push(akt); akt = []; } });
@@ -465,11 +574,13 @@
     if (s.seil) { var seil = S.seile.filter(function (x) { return x.id === s.seil; })[0]; return !!(seil && seil.durch); }
     if (s.sensor) { var sn = S.sensoren.filter(function (x) { return x.id === s.sensor; })[0]; return !!(sn && sn.an); }
     if (s.knopf) return !!(S.physik && S.physik.knopf && S.physik.knopf.gedrueckt);
+    if (s.fels) { var fe = S.felsen.filter(function (x) { return x.id === s.fels; })[0]; return !!(fe && fe.weg); }
     var o = S.objekte.filter(function (x) { return x.id === s.id; })[0];
     if (!o) return true;
     if (s.winkel != null) return gleichWinkel(o.winkelZiel, s.winkel);
     if (s.position != null) return o.posIndex === s.position;
     if (s.farbe != null) return farbName(o) === s.farbe;
+    if (s.groesse != null) return o.groesse >= s.groesse; // größer geht auch: dicker ist stärker
     return true;
   }
   function gruppeFertig(g) { var l = g[g.length - 1]; return istMeilenstein(l) && schrittErfuellt(l); }
@@ -502,6 +613,7 @@
       return d < 0 ? 1 : -1; // hoch dreht gegen den Uhrzeigersinn
     }
     if (s.position != null) return s.position > o.posIndex ? 1 : -1;
+    if (s.groesse != null) return s.groesse > o.groesse ? 1 : -1;
     if (s.farbe != null) {
       var n = C.farbReihenfolge.length, ziel = C.farbReihenfolge.indexOf(s.farbe);
       var vor = (ziel - o.farbIndex + n) % n;
@@ -556,6 +668,9 @@
         q.groesse += dt * 14;
       } else if (q.art === "blase") {
         q.vx = Math.sin(q.leben * 6) * 25;
+      } else if (q.art === "steinchen" || q.art === "brocken") {
+        q.vy += 900 * dt; q.rot += q.vr * dt;
+        if (q.y > BODEN - q.groesse && q.vy > 0) { q.y = BODEN - q.groesse; q.vy *= -0.35; q.vx *= 0.6; q.vr *= 0.6; }
       } else {
         q.vy += 600 * dt;
       }
@@ -582,6 +697,13 @@
         ctx.fillStyle = q.farbe; Z.kreis(ctx, q.x, q.y, q.groesse); ctx.fill();
       } else if (q.art === "stern") {
         Z.symbol(ctx, "stern", q.x, q.y, q.groesse, q.farbe, null);
+      } else if (q.art === "steinchen") {
+        Z.steinKugel(ctx, q.x, q.y, q.groesse, q.rot, null);
+      } else if (q.art === "brocken") {
+        ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(q.rot);
+        ctx.fillStyle = q.farbe;
+        ctx.beginPath(); ctx.moveTo(-q.groesse, -q.groesse * 0.4); ctx.lineTo(q.groesse * 0.2, -q.groesse); ctx.lineTo(q.groesse, q.groesse * 0.1); ctx.lineTo(-q.groesse * 0.3, q.groesse * 0.8); ctx.closePath(); ctx.fill();
+        ctx.restore();
       } else if (q.art === "blase") {
         ctx.strokeStyle = "rgba(220,245,255,0.8)"; ctx.lineWidth = 2;
         Z.kreis(ctx, q.x, q.y, q.groesse); ctx.stroke();
@@ -613,8 +735,14 @@
           if (d > n / 2) d -= n; if (d < -n / 2) d += n;
           o.farbAnzeige += d * (1 - Math.exp(-dt * 10));
         }
+        if (o.typ === "stein") {
+          o.wackelT = Math.max(0, o.wackelT - dt);
+          o.wackel = Math.sin(o.wackelT * 40) * o.wackelT * 0.25;
+          o.landT = Math.max(0, o.landT - dt);
+        }
       });
       if (S.physik) S.physik.schritt(dt);
+      updateWuerfe(dt);
       S.seile.forEach(function (s) { if (s.durch) s.durchT += dt; });
       berechneStrahl(dt);
 
@@ -655,11 +783,11 @@
       if (Math.random() < dt * 3) konfetti(zufall(200, W - 200), zufall(150, 400), 0, Math.PI, 60, 500);
       konfettiRegen(Math.random() < dt * 20 ? 1 : 0);
       if (!S.zeigeWeiter && S.modusT > 3) S.zeigeWeiter = true;
-      S.figuren.forEach(function (f, i) { f.zielX = W / 2 - 150 + i * 150; });
+      S.figuren.forEach(function (f, i) { f.zielX = W / 2 - (S.figuren.length - 1) * 75 + i * 150; });
     }
     if (S.modus === "welten") {
       S.vorschauT = (S.vorschauT || 0) + dt;
-      S.figuren.forEach(function (f, i) { f.zielX = W / 2 - 150 + i * 150; f.x = f.zielX; });
+      S.figuren.forEach(function (f, i) { f.zielX = W / 2 - (S.figuren.length - 1) * 75 + i * 150; f.x = f.zielX; });
       if (Math.random() < dt * 0.6) huepfen(S.figuren[(Math.random() * S.figuren.length) | 0], 260);
     }
 
@@ -680,6 +808,12 @@
       if (!seil) return;
       zx = seil.x; zy = (seil.y1 + seil.y2) / 2;
       Z.hand(ctx, zx - 40, zy + 10, t, -1.2);
+      return;
+    }
+    if (s.fels) {
+      var fe = S.felsen.filter(function (x) { return x.id === s.fels; })[0];
+      if (!fe) return;
+      Z.hand(ctx, fe.x, fe.y - fe.r - 20, t, 0);
       return;
     }
     if (s.sensor) {
@@ -714,6 +848,11 @@
       var dy = p.y < ziel.ay ? -1 : 1;
       var mitte = (p.y + ziel.ay) / 2 + Math.sin(t * 5) * 8 * dy;
       ctx.beginPath(); ctx.moveTo(p.x, mitte + dy * 18); ctx.lineTo(p.x - 18, mitte - dy * 6); ctx.lineTo(p.x + 18, mitte - dy * 6); ctx.closePath(); ctx.fill();
+    } else if (ziel.typ === "stein") {
+      // Geisterbild des Steins, den Papa werfen soll
+      ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 4; ctx.setLineDash([8, 7]);
+      Z.kreis(ctx, ziel.x, ziel.y, steinRadius(s.groesse) + 4); ctx.stroke();
+      ctx.setLineDash([]);
     } else if (ziel.typ === "farbrad") {
       ctx.globalAlpha = 0.8;
       var hex = Z.farbeHex(s.farbe);
@@ -765,13 +904,18 @@
     var strahlFarbe = S.strahl ? S.strahl.segmente.map(function (sg) { return sg.farbe; }) : [];
     S.tore.forEach(function (o) { Z.tor(ctx, o, t, strahlFarbe.indexOf(o.farbe) >= 0); });
     S.portale.forEach(function (p, i) { Z.portal(ctx, p.a.x, p.a.y, i, t); Z.portal(ctx, p.b.x, p.b.y, i, t); });
+    S.felsen.forEach(function (f) { if (!f.weg) Z.fels(ctx, f, t, thema()); });
+    var leuchtet = {};
+    if (S.strahl) S.strahl.reflexe.forEach(function (r) { if (r.stein) leuchtet[r.id] = r.farbe; });
     S.objekte.forEach(function (o) {
       if (o.typ === "spiegel") Z.spiegel(ctx, o, t);
       else if (o.typ === "kiste") Z.kiste(ctx, o, t, thema());
       else if (o.typ === "farbrad") Z.farbrad(ctx, o, t);
+      else if (o.typ === "stein") Z.steinHalter(ctx, o, t, leuchtet[o.id]);
     });
     Z.laserKanone(ctx, L.laser, t, L.laser.farbe);
     Z.strahl(ctx, S.strahl, t);
+    S.wuerfe.forEach(function (w) { var p = wurfPos(w); Z.steinKugel(ctx, p.x, p.y, steinRadius(w.groesse), p.rot, null); });
 
     if (S.modus === "spiel") {
       var o = aktuellesObjekt();

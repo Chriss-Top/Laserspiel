@@ -80,7 +80,7 @@ async function warte(p, fn, ms, arg) {
           const S = LW.spiel;
           if (S.modus !== 'spiel') return { modus: S.modus };
           const s = LW.hilfe.offenerSchritt();
-          if (!s || s.seil) return { modus: S.modus, warten: true };
+          if (!s || s.seil || s.sensor || s.fels) return { modus: S.modus, warten: true };
           const idx = S.objekte.findIndex(o => o.id === s.id);
           const pos = S.reihenfolge.indexOf(idx);
           if (pos !== S.auswahl) return { modus: S.modus, taste: 'ArrowRight' };
@@ -142,7 +142,7 @@ async function warte(p, fn, ms, arg) {
   for (let i = 0; i < 30; i++) {
     const t = await p.evaluate(() => {
       const S = LW.spiel, s = LW.hilfe.offenerSchritt();
-      if (!s || s.seil) return null;
+      if (!s || s.seil || s.sensor || s.fels) return null;
       const idx = S.objekte.findIndex(o => o.id === s.id);
       if (S.reihenfolge.indexOf(idx) !== S.auswahl) return 'ArrowLeft';
       return LW.hilfe.tasteFuerSchritt(s, S.objekte[idx]) > 0 ? 'ArrowUp' : 'ArrowDown';

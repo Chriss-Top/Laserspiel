@@ -414,6 +414,10 @@ LW.Zeichnen = (function () {
   // ------------------------------------------------------------ Sensor
   // z = { ladung, an, farbe, zittern }
   function sensor(c, x, y, z, t) {
+    sensorKoerper(c, x, y, z, t);
+    if (z.staerke) staerkeAbzeichen(c, x + 26, y - 26, z.staerke);
+  }
+  function sensorKoerper(c, x, y, z, t) {
     var l = Math.min(1, z.ladung || 0), an = !!z.an;
     var fhex = z.farbe ? farbeHex(z.farbe) : null;
     c.save();
@@ -1434,6 +1438,125 @@ LW.Zeichnen = (function () {
     c.restore();
   }
 
+  // ------------------------------------------------------------ Papas Steine
+  // Größe 1–3: kleiner, mittlerer und großer Stein
+  function steinRadius(g) { return g > 0 ? 7 + g * 5 : 0; }
+
+  // runder Stein; glow = Farbname, wenn der Laser hindurchleuchtet
+  function steinKugel(c, x, y, r, rot, glow) {
+    if (r <= 0) return;
+    c.save();
+    c.translate(x, y);
+    if (glow) {
+      c.save(); c.globalCompositeOperation = "lighter";
+      var gg = c.createRadialGradient(0, 0, r * 0.3, 0, 0, r * 2.2);
+      gg.addColorStop(0, farbeHex(glow)); gg.addColorStop(1, "rgba(0,0,0,0)");
+      c.globalAlpha = 0.55; c.fillStyle = gg; kreis(c, 0, 0, r * 2.2); c.fill();
+      c.restore();
+    }
+    c.rotate(rot || 0);
+    var g = c.createRadialGradient(-r * 0.35, -r * 0.4, r * 0.1, 0, 0, r);
+    g.addColorStop(0, "#d9d6cf"); g.addColorStop(0.6, "#9a958c"); g.addColorStop(1, "#5f5b55");
+    c.fillStyle = g;
+    c.beginPath();
+    for (var i = 0; i < 9; i++) {
+      var a = i * TAU / 9, rr2 = r * (0.9 + 0.1 * Math.sin(i * 2.7));
+      if (i) c.lineTo(Math.cos(a) * rr2, Math.sin(a) * rr2); else c.moveTo(Math.cos(a) * rr2, Math.sin(a) * rr2);
+    }
+    c.closePath(); c.fill();
+    c.strokeStyle = "rgba(40,36,32,0.5)"; c.lineWidth = Math.max(1, r * 0.12); c.stroke();
+    c.fillStyle = "rgba(60,55,50,0.45)";
+    kreis(c, r * 0.3, r * 0.25, r * 0.18); c.fill();
+    kreis(c, -r * 0.3, r * 0.35, r * 0.12); c.fill();
+    c.fillStyle = "rgba(255,255,255,0.55)";
+    kreis(c, -r * 0.35, -r * 0.4, r * 0.18); c.fill();
+    if (glow) {
+      c.fillStyle = farbeHex(glow); c.globalAlpha = 0.35;
+      kreis(c, 0, 0, r * 0.95); c.fill();
+    }
+    c.restore();
+  }
+
+  // Abzeichen: "braucht einen so dicken Strahl" – Stein in der passenden Größe und Punkte
+  function staerkeAbzeichen(c, x, y, n) {
+    if (!n) return;
+    c.save();
+    kreis(c, x, y, 17);
+    c.fillStyle = "#f3ecdc"; c.fill();
+    c.strokeStyle = "#5f5b55"; c.lineWidth = 3; c.stroke();
+    steinKugel(c, x, y - 3, 3 + n * 2.2, 0, null);
+    c.fillStyle = "#5f5b55";
+    for (var i = 0; i < n; i++) { kreis(c, x - (n - 1) * 4 + i * 8, y + 11, 2.2); c.fill(); }
+    c.restore();
+  }
+
+  // Papas Steinhalter: ein Ring auf einem Ständer, in dem der Stein im Strahl schwebt
+  function steinHalter(c, o, t, glow) {
+    var x = o.x, y = o.y;
+    c.save();
+    c.translate(x, y);
+    c.rotate(o.wackel || 0);
+    // Ständer
+    halter(c, 0, 40);
+    c.fillStyle = "#59647f"; c.fillRect(-5, 26, 10, 14);
+    // Ring
+    c.strokeStyle = "#3b4566"; c.lineWidth = 9;
+    kreis(c, 0, 0, 28); c.stroke();
+    c.strokeStyle = "#c9a96e"; c.lineWidth = 5;
+    kreis(c, 0, 0, 28); c.stroke();
+    // Klammern
+    c.fillStyle = "#8b97bd";
+    [0, Math.PI / 2, Math.PI, Math.PI * 1.5].forEach(function (a) {
+      c.save(); c.rotate(a + Math.PI / 4); rr(c, 22, -4, 12, 8, 3); c.fill(); c.restore();
+    });
+    // leere Plätze für die drei Größen
+    for (var i = 1; i <= 3; i++) {
+      var a = Math.PI / 2 + (i - 2) * 0.45;
+      c.fillStyle = i <= o.groesse ? "#ffd166" : "rgba(255,255,255,0.25)";
+      kreis(c, Math.cos(a) * 40, Math.sin(a) * 40 - 2, 3.5); c.fill();
+    }
+    c.restore();
+    // Stein (hüpft kurz beim Landen)
+    if (o.wirk > 0) {
+      var hopp = o.landT > 0 ? Math.sin(o.landT / 0.35 * Math.PI) * 6 : 0;
+      steinKugel(c, x, y - hopp, steinRadius(o.wirk), 0.3, glow);
+    }
+  }
+
+  // Felsbrocken: hält den Strahl auf, ein dicker Strahl sprengt ihn
+  function fels(c, f, t, thema) {
+    var x = f.x + (f.zittern ? Math.sin(t * 50) * 2.5 * f.zittern : 0), y = f.y, r = f.r;
+    c.save();
+    var g = c.createRadialGradient(x - r * 0.3, y - r * 0.4, r * 0.2, x, y, r * 1.1);
+    if (thema === "weltraum") { g.addColorStop(0, "#9b8fb8"); g.addColorStop(1, "#4a3f66"); }
+    else if (thema === "unterwasser") { g.addColorStop(0, "#8aa39a"); g.addColorStop(1, "#3f5550"); }
+    else { g.addColorStop(0, "#a8927a"); g.addColorStop(1, "#5a4636"); }
+    c.fillStyle = g;
+    c.beginPath();
+    var ecken = [[-1, -0.35], [-0.55, -0.95], [0.25, -1], [0.95, -0.45], [1, 0.4], [0.5, 0.95], [-0.45, 1], [-1, 0.45]];
+    ecken.forEach(function (p, i) { if (i) c.lineTo(x + p[0] * r, y + p[1] * r); else c.moveTo(x + p[0] * r, y + p[1] * r); });
+    c.closePath(); c.fill();
+    c.strokeStyle = "rgba(30,24,20,0.6)"; c.lineWidth = 3; c.stroke();
+    // Risse, die mit der Hitze wachsen
+    var h = f.hitze || 0;
+    c.strokeStyle = h > 0 ? "rgba(255," + Math.round(200 - h * 120) + ",60," + (0.5 + h * 0.5) + ")" : "rgba(30,24,20,0.45)";
+    c.lineWidth = 2 + h * 2;
+    c.beginPath();
+    c.moveTo(x - r * 0.2, y - r * 0.9); c.lineTo(x, y - r * 0.2); c.lineTo(x - r * 0.4, y + r * 0.3);
+    c.moveTo(x, y - r * 0.2); c.lineTo(x + r * 0.5, y + r * (0.1 + h * 0.5));
+    if (h > 0.4) { c.moveTo(x - r * 0.4, y + r * 0.3); c.lineTo(x - r * 0.2, y + r * 0.9); }
+    c.stroke();
+    if (h > 0) {
+      c.globalCompositeOperation = "lighter";
+      var hg = c.createRadialGradient(x, y, 2, x, y, r * 1.3);
+      hg.addColorStop(0, "rgba(255,160,60," + (h * 0.7) + ")"); hg.addColorStop(1, "rgba(255,80,0,0)");
+      c.fillStyle = hg; kreis(c, x, y, r * 1.3); c.fill();
+      c.globalCompositeOperation = "source-over";
+    }
+    c.restore();
+    staerkeAbzeichen(c, f.x + r * 0.85, f.y - r * 0.95, f.staerke);
+  }
+
   function farbrad(c, o, t) {
     var r = o.radius || 30;
     var name = LW.CONFIG.farbReihenfolge[o.farbIndex];
@@ -1513,6 +1636,7 @@ LW.Zeichnen = (function () {
       c.fillStyle = "#f3ecdc"; c.fill();
       c.strokeStyle = hex; c.lineWidth = 3; c.stroke();
       symbol(c, symbolName(s.farbe), s.x + 27, sy, 10, hex, aufhellen(hex, -0.5));
+      if (s.staerke) staerkeAbzeichen(c, s.x + 27, sy + 40, s.staerke);
       // Glut
       if (s.brand > 0) {
         var gy = s.brandY || (s.y1 + s.y2) / 2;
@@ -1608,6 +1732,9 @@ LW.Zeichnen = (function () {
   }
 
   // ------------------------------------------------------------ Laserstrahl
+  // je dicker Papas Stein, desto dicker der Strahl
+  function dickeFaktor(staerke) { return 1 + (staerke || 0) * 0.65; }
+
   function strahl(c, s, t) {
     if (!s) return;
     c.save();
@@ -1616,15 +1743,16 @@ LW.Zeichnen = (function () {
     var flacker = 1 + Math.sin(t * 37) * 0.08 + Math.sin(t * 23) * 0.05;
     s.segmente.forEach(function (sg) {
       var hex = farbeHex(sg.farbe);
+      var dick = dickeFaktor(sg.staerke);
       c.strokeStyle = hex;
       [[26, 0.08], [14, 0.18], [7, 0.55]].forEach(function (p) {
         c.globalAlpha = p[1];
-        c.lineWidth = p[0] * flacker;
+        c.lineWidth = p[0] * flacker * dick;
         c.beginPath(); c.moveTo(sg.x1, sg.y1); c.lineTo(sg.x2, sg.y2); c.stroke();
       });
       c.globalAlpha = 0.95;
       c.strokeStyle = aufhellen(hex, 0.75);
-      c.lineWidth = 2.6;
+      c.lineWidth = 2.6 * (1 + (sg.staerke || 0) * 0.6);
       c.beginPath(); c.moveTo(sg.x1, sg.y1); c.lineTo(sg.x2, sg.y2); c.stroke();
     });
     c.globalAlpha = 1;
@@ -1637,10 +1765,11 @@ LW.Zeichnen = (function () {
       c.fillStyle = g; kreis(c, x, y, r); c.fill();
     }
     s.reflexe.forEach(function (r) {
-      blitz(r.x, r.y, farbeHex(r.farbe || (s.segmente[0] && s.segmente[0].farbe)), (r.portal ? 12 : 16) * flacker);
+      if (r.stein) return;
+      blitz(r.x, r.y, farbeHex(r.farbe || (s.segmente[0] && s.segmente[0].farbe)), (r.portal ? 12 : 16) * flacker * dickeFaktor(r.staerke));
     });
     if (s.treffer) {
-      s.treffer.forEach(function (h) { blitz(h.x, h.y, farbeHex(h.farbe), 22 * flacker + Math.sin(t * 15) * 3); });
+      s.treffer.forEach(function (h) { blitz(h.x, h.y, farbeHex(h.farbe), (22 * flacker + Math.sin(t * 15) * 3) * dickeFaktor(h.staerke)); });
     } else {
       var letzte = s.segmente[s.segmente.length - 1];
       if (letzte) blitz(letzte.x2, letzte.y2, farbeHex(letzte.farbe), 22 * flacker + Math.sin(t * 15) * 3);
@@ -1657,7 +1786,7 @@ LW.Zeichnen = (function () {
         if (d < 8) continue;
         var f = d / len;
         var hex = farbeHex(sg.farbe);
-        symbol(c, symbolName(sg.farbe), sg.x1 + (sg.x2 - sg.x1) * f, sg.y1 + (sg.y2 - sg.y1) * f, 8, "#ffffff", hex);
+        symbol(c, symbolName(sg.farbe), sg.x1 + (sg.x2 - sg.x1) * f, sg.y1 + (sg.y2 - sg.y1) * f, 8 * (1 + (sg.staerke || 0) * 0.3), "#ffffff", hex);
       }
       lauf += len;
     });
@@ -1680,6 +1809,10 @@ LW.Zeichnen = (function () {
       c.fillRect(-9 * s, -1.5 * s, 18 * s, 3 * s);
       rr(c, -12 * s, -6 * s, 5 * s, 12 * s, 1.5 * s); c.fill();
       rr(c, 7 * s, -6 * s, 5 * s, 12 * s, 1.5 * s); c.fill();
+    } else if (kraft === "stein") {
+      c.restore();
+      steinKugel(c, x, y, 8 * s, 0.4, null);
+      return;
     } else if (kraft === "farbrad") {
       var fs = ["#ff3344", "#ffd21f", "#33ff77", "#3aa8ff"];
       for (var i = 0; i < 4; i++) {
@@ -1692,6 +1825,7 @@ LW.Zeichnen = (function () {
 
   function figurZeichnung(c, f, cfg, t) {
     var stark = cfg.aussehen === "stark";
+    var papa = cfg.aussehen === "papa";
     var hautF = cfg.haut || "#f2c29b";
     var shirt = cfg.farbe || "#4fc3f7";
     var dir = f.richtung || 1;
@@ -1708,13 +1842,20 @@ LW.Zeichnen = (function () {
     c.beginPath(); c.ellipse(8 - walk * 10 + dir * 3, -2, 9, 5, 0, 0, TAU); c.fill();
 
     // Arme (hinten)
-    var tw = stark ? 23 : 18;
+    var tw = stark ? 23 : papa ? 21 : 18;
     function arm(seite) {
       var schw = f.laufen ? -seite * walk * 0.6 : 0;
       var winkelUnten = Math.PI / 2 + seite * 0.35 + schw;
       var winkelOben = -Math.PI / 2 + seite * 0.45 + Math.sin(t * 8 + seite) * 0.15 * armsUp;
       var a = winkelUnten + (winkelOben - winkelUnten) * armsUp;
       if (f.zeigen && seite === dir) a = -0.2 * dir + (dir < 0 ? Math.PI : 0);
+      // Papa wirft: Arm holt hinten oben aus und schwingt nach vorn
+      var wurf = f.wurfT > 0 && seite === dir;
+      if (wurf) {
+        var p = 1 - f.wurfT / 0.4;
+        var w = -2.7 + p * 2.4;
+        a = dir > 0 ? w : Math.PI - w;
+      }
       var sx = seite * tw, sy = -68;
       var len = stark ? 30 : 28;
       var hx = sx + Math.cos(a) * len, hy = sy + Math.sin(a) * len;
@@ -1726,6 +1867,7 @@ LW.Zeichnen = (function () {
       }
       c.fillStyle = hautF;
       kreis(c, hx, hy, stark ? 8 : 6); c.fill();
+      if (wurf && f.wurfT > 0.3) steinKugel(c, hx, hy - 4, 7, 0, null);
     }
     arm(-1); arm(1);
 
@@ -1759,6 +1901,18 @@ LW.Zeichnen = (function () {
       c.closePath(); c.fill();
       c.fillStyle = "#ff3b3b";
       c.fillRect(-21, hy - 12, 42, 6);
+    } else if (papa) {
+      // kurze Haare, Vollbart
+      c.fillStyle = haar;
+      c.beginPath(); c.arc(0, hy - 2, 21, Math.PI * 1.02, Math.PI * 1.98); c.closePath(); c.fill();
+      c.beginPath(); c.ellipse(-dir * 6, hy - 18, 15, 6, -dir * 0.2, 0, TAU); c.fill();
+      c.beginPath();
+      c.moveTo(-20, hy - 2);
+      c.quadraticCurveTo(-21, hy + 22, 0, hy + 26);
+      c.quadraticCurveTo(21, hy + 22, 20, hy - 2);
+      c.lineTo(15, hy + 2);
+      c.quadraticCurveTo(0, hy + 18, -15, hy + 2);
+      c.closePath(); c.fill();
     } else {
       c.fillStyle = haar;
       c.beginPath(); c.arc(0, hy, 22, Math.PI * 0.9, Math.PI * 2.1); c.fill();
@@ -1787,11 +1941,18 @@ LW.Zeichnen = (function () {
     c.beginPath();
     if (f.jubel > 0 || armsUp > 0.5) { c.fillStyle = "#7a2b2b"; c.moveTo(-6 + ax, hy + 8); c.quadraticCurveTo(ax, hy + 18, 7 + ax, hy + 8); c.closePath(); c.fill(); }
     else { c.arc(ax, hy + 6, 6, 0.2 * Math.PI, 0.8 * Math.PI); c.stroke(); }
+    if (papa) {
+      // Brille
+      c.strokeStyle = "#2b2b3a"; c.lineWidth = 2;
+      kreis(c, -6 + ax, hy, 6.5); c.stroke();
+      kreis(c, 7 + ax, hy, 6.5); c.stroke();
+      c.beginPath(); c.moveTo(-0.5 + ax, hy); c.lineTo(0.5 + ax, hy); c.stroke();
+    }
     c.lineCap = "butt";
   }
 
   function figur(c, f, cfg, t) {
-    var hoehe = LW.CONFIG.figurHoehe || 112;
+    var hoehe = (LW.CONFIG.figurHoehe || 112) * (cfg.groesse || 1);
     c.save();
     c.translate(f.x, f.y - (f.sprung || 0));
     // Schatten
@@ -2007,6 +2168,7 @@ LW.Zeichnen = (function () {
 
   return {
     W: W, H: H, BODEN: BODEN,
+    steinRadius: steinRadius, steinKugel: steinKugel, steinHalter: steinHalter, fels: fels, staerkeAbzeichen: staerkeAbzeichen,
     MASCHINEN: MASCHINEN, sensor: sensor, wandSensor: wandSensor, kabel: kabel, tor: tor, raketenHub: raketenHub,
     rr: rr, kreis: kreis, farbeHex: farbeHex, symbolName: symbolName, symbol: symbol,
     hintergrund: hintergrund, zahnrad: zahnrad,

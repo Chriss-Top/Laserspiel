@@ -80,16 +80,18 @@ LW.WELTEN.push({
       ]
     },
 
-    // ------------------------------------------------ 5 · Alle drei: Portal springt über die Wand
+    // ------------------------------------------------ 5 · Alle vier: Portal springt über die Wand, Papa sprengt den Mondfelsen
     {
       laser: { x: 90, y: 540, winkel: 0, farbe: "weiss" },
       objekte: [
         { id: "kiste1", typ: "kiste", positionen: [{ x: 250, y: 560 }, { x: 250, y: 410 }], start: 0, groesse: 80 },
         { id: "farbrad1", typ: "farbrad", x: 400, y: 540, farbe: "rot" },
         { id: "spiegelLinks", typ: "spiegel", x: 545, y: 540, winkel: 90 },
-        { id: "spiegelRechts", typ: "spiegel", x: 720, y: 325, winkel: 45 }
+        { id: "spiegelRechts", typ: "spiegel", x: 720, y: 325, winkel: 45 },
+        { id: "stein1", typ: "stein", x: 795, y: 325 }
       ],
       portale: [{ a: { x: 545, y: 250 }, b: { x: 720, y: 500 } }],
+      felsen: [{ id: "fels1", x: 960, y: 325, staerke: 2 }],
       waende: [{ x: 615, y: 150, breite: 30, hoehe: 450 }],
       tore: [{ x: 870, y1: 275, y2: 375, farbe: "gruen" }],
       deko: [{ typ: "regal", x: 250, y: 450, breite: 130 }],
@@ -98,7 +100,9 @@ LW.WELTEN.push({
         { id: "kiste1", position: 1 },
         { id: "spiegelLinks", winkel: 135 },
         { id: "spiegelRechts", winkel: 135 },
-        { id: "farbrad1", farbe: "gruen" }
+        { id: "farbrad1", farbe: "gruen" },
+        { id: "stein1", groesse: 2 },
+        { fels: "fels1" }
       ]
     },
 
@@ -161,7 +165,7 @@ LW.WELTEN.push({
       ]
     },
 
-    // ------------------------------------------------ 8 · Zwei Farbräder, zwei Tore, Portal über die Wand
+    // ------------------------------------------------ 8 · Zwei Farbräder, zwei Tore, Portal über die Wand – das Ufo will einen ganz dicken Strahl
     {
       laser: { x: 70, y: 150, winkel: 0, farbe: "weiss" },
       objekte: [
@@ -169,7 +173,8 @@ LW.WELTEN.push({
         { id: "spiegelOben", typ: "spiegel", x: 450, y: 150, winkel: 135 },
         { id: "spiegelUnten", typ: "spiegel", x: 620, y: 390, winkel: 135 },
         { id: "farbrad2", typ: "farbrad", x: 740, y: 390, farbe: "gruen" },
-        { id: "kiste1", typ: "kiste", positionen: [{ x: 960, y: 390 }, { x: 960, y: 240 }], start: 0, groesse: 80 }
+        { id: "kiste1", typ: "kiste", positionen: [{ x: 960, y: 390 }, { x: 960, y: 240 }], start: 0, groesse: 80 },
+        { id: "stein1", typ: "stein", x: 1062, y: 390 }
       ],
       portale: [{ a: { x: 450, y: 330 }, b: { x: 620, y: 120 } }],
       waende: [{ x: 520, y: 250, breite: 30, hoehe: 350 }],
@@ -181,13 +186,14 @@ LW.WELTEN.push({
         { typ: "regal", x: 960, y: 430, breite: 120 },
         { typ: "regal", x: 960, y: 280, breite: 120 }
       ],
-      maschine: { typ: "ufo", x: 1170 },
+      maschine: { typ: "ufo", x: 1170, sensorStaerke: 3 },
       loesung: [
         { id: "farbrad1", farbe: "rot" },
         { id: "spiegelOben", winkel: 45 },
         { id: "spiegelUnten", winkel: 45 },
         { id: "farbrad2", farbe: "blau" },
-        { id: "kiste1", position: 1 }
+        { id: "kiste1", position: 1 },
+        { id: "stein1", groesse: 3 }
       ]
     },
 
@@ -230,10 +236,12 @@ LW.WELTEN.push({
         { id: "kiste1", typ: "kiste", positionen: [{ x: 220, y: 560 }, { x: 220, y: 410 }], start: 0, groesse: 80 },
         { id: "farbrad1", typ: "farbrad", x: 360, y: 540, farbe: "gelb" },
         { id: "spiegelOben", typ: "spiegel", x: 500, y: 120, winkel: 45 },
-        { id: "spiegelUnten", typ: "spiegel", x: 500, y: 540, winkel: 90 }
+        { id: "spiegelUnten", typ: "spiegel", x: 500, y: 540, winkel: 90 },
+        { id: "stein1", typ: "stein", x: 940, y: 180 }
       ],
       portale: [{ a: { x: 640, y: 260 }, b: { x: 880, y: 120 } }],
       tore: [{ x: 1000, y1: 190, y2: 290, farbe: "rot" }],
+      felsen: [{ id: "fels1", x: 1075, y: 315, r: 26, staerke: 3 }],
       deko: [{ typ: "regal", x: 220, y: 450, breite: 130 }],
       seile: [{ id: "seil1", x: 700, y1: 40, y2: 170, farbe: "blau", haelt: "kugel1" }],
       physik: {
@@ -252,6 +260,8 @@ LW.WELTEN.push({
         { knopf: true },
         { id: "spiegelOben", winkel: 157.5 },
         { id: "farbrad1", farbe: "rot" },
+        { id: "stein1", groesse: 3 },
+        { fels: "fels1" },
         { sensor: "maschine" }
       ]
     }

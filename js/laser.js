@@ -42,23 +42,27 @@ LW.Laser = (function () {
    * Verfolgt den Strahl (mit Verzweigungen an Kristall-Spiegeln).
    * start {x,y}, winkel (Grad), farbe (Name), teile (Liste von Kollisionsobjekten),
    * grenze {b,h}
-   * Ergebnis: { segmente:[{x1,y1,x2,y2,farbe}], treffer:[{art,id,x,y,farbe}], reflexe:[{x,y,farbe}] }
+   * staerke: wie dick der Strahl ist (0 = normal, 1–3 = dicker durch Papas Steine)
+ * Ergebnis: { segmente:[{x1,y1,x2,y2,farbe,staerke}], treffer:[{art,id,x,y,farbe,staerke}], reflexe:[{x,y,farbe,staerke}] }
    *
    * Besondere Teile:
    *   spiegel mit halb:true  – Kristall: ein Teil geht gerade durch, ein Teil wird gespiegelt
    *   portal { cx, cy, r, ziel:{x,y} } – Strahl kommt am Ziel-Portal in gleicher Richtung heraus
    *   tor    – Farbglas, gleiche Farbe geht durch
+   *   stein  { cx, cy, r, staerke } – Steinhalter mit Stein: Strahl geht gerade durch und wird so dick wie der Stein
+   *   fels   { cx, cy, r } – Felsbrocken: hält den Strahl auf (zerspringt im Spiel bei dickem Strahl)
    */
-  function verfolgen(start, winkel, farbe, teile, grenze) {
+  function verfolgen(start, winkel, farbe, teile, grenze, staerke) {
     var a = winkel * Math.PI / 180;
     var segmente = [], reflexe = [], treffer = [];
-    var stapel = [{ px: start.x, py: start.y, dx: Math.cos(a), dy: Math.sin(a), farbe: farbe, ausnahme: null }];
+    var stapel = [{ px: start.x, py: start.y, dx: Math.cos(a), dy: Math.sin(a), farbe: farbe, staerke: staerke || 0, ausnahme: null }];
     var schritte = 0;
 
     while (stapel.length && schritte < 90) {
       var r = stapel.pop();
       var px = r.px, py = r.py, dx = r.dx, dy = r.dy, ausnahme = r.ausnahme;
       farbe = r.farbe;
+      staerke = r.staerke;
       while (schritte++ < 90) {
         var bestT = Infinity, bestTeil = null;
 
@@ -76,18 +80,18 @@ LW.Laser = (function () {
           if (k.art === "tor" && k.farbe === farbe) continue; // Farbglas: gleiche Farbe geht durch
           var t = Infinity;
           if (k.art === "spiegel" || k.art === "seil" || k.art === "tor") t = strahlStrecke(px, py, dx, dy, k.ax, k.ay, k.bx, k.by);
-          else if (k.art === "farbrad" || k.art === "sensor" || k.art === "kreis" || k.art === "portal") t = strahlKreis(px, py, dx, dy, k.cx, k.cy, k.r);
+          else if (k.art === "farbrad" || k.art === "sensor" || k.art === "kreis" || k.art === "portal" || k.art === "stein" || k.art === "fels") t = strahlKreis(px, py, dx, dy, k.cx, k.cy, k.r);
           else if (k.art === "block") t = strahlPolygon(px, py, dx, dy, k.punkte);
           if (t < bestT) { bestT = t; bestTeil = k; }
         }
 
         var hx = px + dx * bestT, hy = py + dy * bestT;
-        segmente.push({ x1: px, y1: py, x2: hx, y2: hy, farbe: farbe });
+        segmente.push({ x1: px, y1: py, x2: hx, y2: hy, farbe: farbe, staerke: staerke });
 
-        if (!bestTeil) { treffer.push({ art: "rand", x: hx, y: hy, farbe: farbe }); break; }
+        if (!bestTeil) { treffer.push({ art: "rand", x: hx, y: hy, farbe: farbe, staerke: staerke }); break; }
 
         if (bestTeil.art === "spiegel") {
-          if (bestTeil.halb) stapel.push({ px: hx, py: hy, dx: dx, dy: dy, farbe: farbe, ausnahme: bestTeil });
+          if (bestTeil.halb) stapel.push({ px: hx, py: hy, dx: dx, dy: dy, farbe: farbe, staerke: staerke, ausnahme: bestTeil });
           var mx = bestTeil.bx - bestTeil.ax, my = bestTeil.by - bestTeil.ay;
           var ml = Math.hypot(mx, my);
           var nx = -my / ml, ny = mx / ml;
@@ -97,7 +101,7 @@ LW.Laser = (function () {
           var dl = Math.hypot(dx, dy); dx /= dl; dy /= dl;
           px = hx; py = hy;
           ausnahme = bestTeil;
-          reflexe.push({ x: hx, y: hy, id: bestTeil.id, farbe: farbe });
+          reflexe.push({ x: hx, y: hy, id: bestTeil.id, farbe: farbe, staerke: staerke });
           continue;
         }
         if (bestTeil.art === "farbrad") {
@@ -106,14 +110,21 @@ LW.Laser = (function () {
           ausnahme = bestTeil;
           continue;
         }
+        if (bestTeil.art === "stein") {
+          staerke = Math.max(staerke, bestTeil.staerke);
+          px = hx; py = hy;
+          ausnahme = bestTeil;
+          reflexe.push({ x: bestTeil.cx, y: bestTeil.cy, id: bestTeil.id, farbe: farbe, staerke: staerke, stein: true });
+          continue;
+        }
         if (bestTeil.art === "portal") {
           // Start in der Mitte des Partner-Portals: der Kreistest überspringt es automatisch
           px = bestTeil.ziel.x; py = bestTeil.ziel.y;
           ausnahme = null;
-          reflexe.push({ x: hx, y: hy, id: bestTeil.id, farbe: farbe, portal: true });
+          reflexe.push({ x: hx, y: hy, id: bestTeil.id, farbe: farbe, staerke: staerke, portal: true });
           continue;
         }
-        treffer.push({ art: bestTeil.art, id: bestTeil.id, x: hx, y: hy, farbe: farbe });
+        treffer.push({ art: bestTeil.art, id: bestTeil.id, x: hx, y: hy, farbe: farbe, staerke: staerke });
         break;
       }
     }

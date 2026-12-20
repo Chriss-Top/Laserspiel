@@ -74,10 +74,11 @@ LW.WELTEN.push({
     ]
   },
 
-  // ------------------------------------------------ 5 · Alle drei: Kiste, zwei Spiegel, blaues Tor
+  // ------------------------------------------------ 5 · Alle vier: Papa kommt dazu und sprengt mit dickem Strahl den Felsen
   {
     laser: { x: 90, y: 540, winkel: 0, farbe: "weiss" },
     objekte: [
+      { id: "stein1", typ: "stein", x: 172, y: 540 },
       { id: "kiste1", typ: "kiste", positionen: [{ x: 260, y: 560 }, { x: 260, y: 410 }], start: 0, groesse: 80 },
       { id: "farbrad1", typ: "farbrad", x: 420, y: 540, farbe: "rot" },
       { id: "spiegelUnten", typ: "spiegel", x: 600, y: 540, winkel: 90 },
@@ -85,12 +86,15 @@ LW.WELTEN.push({
     ],
     deko: [{ typ: "regal", x: 260, y: 450, breite: 130 }],
     tore: [{ x: 850, y1: 350, y2: 450, farbe: "blau" }],
+    felsen: [{ id: "fels1", x: 932, y: 400, staerke: 2 }],
     maschine: { typ: "lok", x: 1080 },
     loesung: [
+      { id: "stein1", groesse: 2 },
       { id: "kiste1", position: 1 },
       { id: "spiegelUnten", winkel: 157.5 },
       { id: "spiegelOben", winkel: 157.5 },
-      { id: "farbrad1", farbe: "blau" }
+      { id: "farbrad1", farbe: "blau" },
+      { fels: "fels1" }
     ]
   },
 
@@ -150,7 +154,7 @@ LW.WELTEN.push({
     ]
   },
 
-  // ------------------------------------------------ 8 · Zwei Farbräder, zwei Tore, eine Kiste
+  // ------------------------------------------------ 8 · Zwei Farbräder, zwei Tore, eine Kiste – und die Lok will einen ganz dicken Strahl
   {
     laser: { x: 70, y: 150, winkel: 0, farbe: "weiss" },
     objekte: [
@@ -158,6 +162,7 @@ LW.WELTEN.push({
       { id: "spiegelOben", typ: "spiegel", x: 480, y: 150, winkel: 135 },
       { id: "spiegelUnten", typ: "spiegel", x: 480, y: 400, winkel: 135 },
       { id: "farbrad2", typ: "farbrad", x: 620, y: 400, farbe: "gruen" },
+      { id: "stein1", typ: "stein", x: 700, y: 400 },
       { id: "kiste1", typ: "kiste", positionen: [{ x: 880, y: 400 }, { x: 880, y: 250 }], start: 0, groesse: 80 }
     ],
     tore: [
@@ -168,12 +173,13 @@ LW.WELTEN.push({
       { typ: "regal", x: 880, y: 440, breite: 120 },
       { typ: "regal", x: 880, y: 290, breite: 120 }
     ],
-    maschine: { typ: "lok", x: 1080 },
+    maschine: { typ: "lok", x: 1080, sensorStaerke: 3 },
     loesung: [
       { id: "farbrad1", farbe: "rot" },
       { id: "spiegelOben", winkel: 45 },
       { id: "spiegelUnten", winkel: 45 },
       { id: "farbrad2", farbe: "blau" },
+      { id: "stein1", groesse: 3 },
       { id: "kiste1", position: 1 }
     ]
   },
@@ -220,10 +226,12 @@ LW.WELTEN.push({
       { id: "farbrad1", typ: "farbrad", x: 360, y: 540, farbe: "gelb" },
       { id: "spiegelOben", typ: "spiegel", x: 500, y: 120, winkel: 45 },
       { id: "spiegelUnten", typ: "spiegel", x: 500, y: 540, winkel: 90 },
-      { id: "spiegelRechts", typ: "spiegel", x: 660, y: 280, winkel: 90 }
+      { id: "spiegelRechts", typ: "spiegel", x: 660, y: 280, winkel: 90 },
+      { id: "stein1", typ: "stein", x: 780, y: 280 }
     ],
     deko: [{ typ: "regal", x: 220, y: 450, breite: 130 }],
     tore: [{ x: 900, y1: 230, y2: 330, farbe: "rot" }],
+    felsen: [{ id: "fels1", x: 985, y: 280, staerke: 3 }],
     seile: [{ id: "seil1", x: 700, y1: 40, y2: 170, farbe: "blau", haelt: "kugel1" }],
     physik: {
       kugeln: [{ id: "kugel1", x: 700, y: 192, r: 22 }],
@@ -242,6 +250,8 @@ LW.WELTEN.push({
       { id: "spiegelOben", winkel: 157.5 },
       { id: "spiegelRechts", winkel: 22.5 },
       { id: "farbrad1", farbe: "rot" },
+      { id: "stein1", groesse: 3 },
+      { fels: "fels1" },
       { sensor: "maschine" }
     ]
   }

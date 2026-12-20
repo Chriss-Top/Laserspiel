@@ -6,6 +6,7 @@ Lege hier PNG-Dateien mit diesen Namen ab:
   alex.png
   moritz.png
   leonard.png
+  papa.png
 
 Tipps:
 - Hochformat, die Füße der Figur am unteren Bildrand.

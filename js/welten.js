@@ -20,7 +20,7 @@
  * 0 = nach rechts, 90 = nach unten (Bildschirmkoordinaten).
  * Ein Spiegel mit Winkel w lenkt einen Strahl aus Richtung a nach (2w - a).
  *
- * laser      { x, y, winkel, farbe }          Laserkanone (Mittelpunkt)
+ * laser      { x, y, winkel, farbe, staerke? }  Laserkanone (Mittelpunkt)
  * objekte    Liste bedienbarer Dinge:
  *   spiegel  { id, typ:"spiegel", x, y, winkel, laenge? }        Alex
  *   kiste    { id, typ:"kiste", positionen:[{x,y},...], start, groesse?, haelt? }   Moritz
@@ -28,16 +28,24 @@
  *            haelt: id einer Kugel, die losrollt, sobald die Kiste bewegt wird.
  *   farbrad  { id, typ:"farbrad", x, y, farbe, radius? }          Leonard
  *            spiegel mit halb:true = Kristall: teilt den Strahl (ein Teil geht durch)
+ *   stein    { id, typ:"stein", x, y, groesse? }                Papa
+ *            Steinhalter im Strahl. Papa wirft Steine hinein (Pfeil hoch = größerer Stein,
+ *            runter = kleinerer, 0 = leer). Der Strahl dahinter wird so dick wie der
+ *            Stein: Stärke 1, 2 oder 3.
  * tore       [{ x, y1, y2, farbe }] senkrecht oder [{ y, x1, x2, farbe }] waagerecht
  *            Farbglas: lässt nur gleichfarbiges Licht durch
  * portale    [{ a:{x,y}, b:{x,y} }]       Strahl springt von a nach b (und zurück), Richtung bleibt
- * sensoren   [{ id, x, y, farbe? }]       zusätzliche Wandsensoren (alle müssen leuchten)
+ * sensoren   [{ id, x, y, farbe?, staerke? }]  zusätzliche Wandsensoren (alle müssen leuchten)
+ *            staerke: braucht einen mindestens so dicken Strahl (Steinsymbol am Sensor)
+ * felsen     [{ id, x, y, r?, staerke? }] Felsbrocken: blockt den Strahl, zerspringt bei
+ *            einem Strahl mit mindestens dieser Stärke (Standard 2)
  * waende     [{ x, y, breite, hoehe }]    feste Hindernisse (blocken Laser + Physik)
  * deko       [{ typ:"regal", x, y, breite }]   nur Aussehen
- * seile      [{ id, x, y1, y2, farbe, haelt }] brennt nur bei gleicher Laserfarbe
+ * seile      [{ id, x, y1, y2, farbe, haelt, staerke? }] brennt nur bei gleicher Laserfarbe
+ *            (und, falls angegeben, dick genug)
  * physik     { kugeln:[{id,x,y,r}], rampen:[{x1,y1,x2,y2,dicke}],
  *              dominos:[{x, breite?, hoehe?}], knopf:{x, breite?} }
- * maschine   { typ, x, sensor?, sensorFarbe? }
+ * maschine   { typ, x, sensor?, sensorFarbe?, sensorStaerke? }
  *            typ: "konfettikanone" | "kran" | "roboter" | "bagger" | "lok" | "rakete"
  *                 "satellit" | "mondauto" | "ufo" | "uboot" | "krabbe" | "schatztruhe"
  *            Steht immer auf dem Boden. Der eingebaute Sensor (id "maschine") sitzt fest
@@ -45,9 +53,9 @@
  *            Die Maschine wacht auf, wenn ALLE Sensoren leuchten und (falls vorhanden)
  *            der Knopf gedrückt ist.
  * loesung    Schritte in Hinweis-Reihenfolge:
- *            { id, winkel } | { id, position } | { id, farbe }
+ *            { id, winkel } | { id, position } | { id, farbe } | { id, groesse }
  *            und "Meilensteine", die eine Gruppe abschließen:
- *            { seil:id } | { sensor:id } | { knopf:true }
+ *            { seil:id } | { sensor:id } | { knopf:true } | { fels:id }
  *            Ist ein Meilenstein erreicht, gelten die Schritte davor als erledigt –
  *            so kann dasselbe Objekt später noch einmal anders gebraucht werden.
  */

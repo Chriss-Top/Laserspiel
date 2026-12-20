@@ -145,6 +145,20 @@ LW.Audio = (function () {
       rausch(3.5, { freq: 120, freqBis: 900, filter: "lowpass", vol: 0.5, delay: 0.6, attack: 0.6 });
       ton(80, 3, { typ: "sawtooth", bis: 300, vol: 0.06, delay: 1.2 });
     },
+    wurf: function () { rausch(0.3, { freq: 600, freqBis: 2400, q: 1.5, vol: 0.18 }); },
+    klonk: function () {
+      ton(180, 0.12, { typ: "triangle", bis: 90, vol: 0.3 });
+      rausch(0.06, { freq: 900, q: 2, vol: 0.2 });
+    },
+    dick: function () {
+      ton(220, 0.5, { typ: "sawtooth", bis: 440, vol: 0.06, delay: 0.05 });
+      ton(330, 0.5, { typ: "sine", bis: 660, vol: 0.1, delay: 0.05 });
+    },
+    fels: function () {
+      rausch(0.7, { freq: 300, freqBis: 80, filter: "lowpass", vol: 0.55 });
+      ton(90, 0.4, { typ: "sine", bis: 40, vol: 0.35 });
+      for (var i = 0; i < 6; i++) rausch(0.05, { freq: 1500 + Math.random() * 1500, q: 3, vol: 0.15, delay: 0.1 + i * 0.09 });
+    },
     maschine_satellit: function () {
       // Piep-Funksignal
       [0, 1, 2, 3, 4, 5].forEach(function (i) { ton(i % 2 ? 1760 : 1320, 0.09, { typ: "sine", vol: 0.1, delay: 0.5 + i * 0.14 }); });
